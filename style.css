@@ -94,3 +94,7 @@
 .semester-student-controls .semester-grade-records > .doc-item > div:first-child{display:none}
 .semester-student-controls .doc-actions{align-items:center;flex-wrap:wrap}
 @media(max-width:780px){.semester-student-header{align-items:flex-start;flex-wrap:wrap}.semester-student-controls{width:100%;justify-content:flex-start}}
+
+/* Also distinguish failing scores on monochrome printouts. */
+#gradePreviewBody td.grade-failing{color:#c00000;background-color:#e7e6e6;}
+@media print{#gradePreviewBody td.grade-failing{print-color-adjust:exact;-webkit-print-color-adjust:exact;}}

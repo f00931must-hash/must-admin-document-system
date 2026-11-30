@@ -1,3 +1,4 @@
+import {isFailingGrade,styleFailingGradeCells} from './grade-failing-style.mjs?v=1';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, query, where, getDoc, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -1492,7 +1493,7 @@ function renderGradePreview(data){
   const headers=data.type==="midterm"?["課號","課名","班別","選別","學分","期中成績","學期成績"]:["課號","課名","學分","選別","成績"];
   const fields=data.type==="midterm"?["courseId","courseName","className","selection","units","midterm","final"]:["courseId","courseName","units","selection","score"];
   $("gradePreviewHead").innerHTML=`<tr>${headers.map(header=>`<th>${header}</th>`).join("")}</tr>`;
-  $("gradePreviewBody").innerHTML=data.courses.map(course=>`<tr>${fields.map(field=>`<td>${gradeEscape(course[field]||"")}</td>`).join("")}</tr>`).join("");
+  $("gradePreviewBody").innerHTML=data.courses.map(course=>`<tr>${fields.map(field=>`<td${["midterm","final","score"].includes(field)&&isFailingGrade(course[field])?' class="grade-failing"':""}>${gradeEscape(course[field]??"")}</td>`).join("")}</tr>`).join("");
   if(data.type==="semester"){
     $("gradeSummaryBody").innerHTML=`<tr>${["totalUnits","earnedUnits","failedUnits","totalScore","average","conduct","rank"].map(field=>`<td>${gradeEscape(data[field]||"")}</td>`).join("")}</tr>`;
     $("gradeSummaryWrap").classList.remove("hidden");
@@ -1528,6 +1529,7 @@ $("downloadGradeBtn").onclick=async()=>{
     const zip=new window.PizZip(await response.arrayBuffer());
     const word=new window.docxtemplater(zip,{paragraphLoop:true,linebreaks:true,nullGetter:()=>""});
     word.render(parsedGrade);
+    styleFailingGradeCells(word.getZip());
     const blob=word.getZip().generate({type:"blob",mimeType:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
     const safe=(parsedGrade.studentName||parsedGrade.studentId||"未命名").replace(/[\\/:*?"<>|]/g,"_");
     saveAs(blob,`${safe}_${parsedGrade.type==="midterm"?"期中":"學期"}成績.docx`);
