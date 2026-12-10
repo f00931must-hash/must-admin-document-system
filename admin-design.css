@@ -6,3 +6,13 @@ body{background:#f2f6f8;font-size:16px;line-height:1.65}button{font:inherit;font
 @media(max-width:700px){.app{grid-template-columns:60px minmax(0,1fr)}.app.rail-expanded{grid-template-columns:190px minmax(0,1fr)}.sidebar{position:sticky;top:0;height:100dvh;padding:18px 6px;gap:8px}.sidebar h2:before{width:40px;height:40px;margin:0 3px}.sidebar .nav{padding:11px;gap:10px}.main{padding:20px 13px}.page-head h1{font-size:25px}.form-grid{grid-template-columns:1fr}.editor-card{padding:16px}.design-isp-tabs{padding-left:0}.design-isp-tabs button{padding:11px;font-size:13px}.design-rack{grid-auto-columns:230px;column-gap:14px}.official-form{min-width:0}.sticky-head{flex-wrap:wrap}.actions{gap:8px}.design-student-dialog{padding:24px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
 }
+
+@media screen{
+.design-student-dialog{transform-origin:center;will-change:transform,opacity;border-top:4px solid #7093a9}
+.design-student-dialog[data-card-color=green]{border-top-color:#7b9a87}
+.design-student-dialog[data-card-color=purple]{border-top-color:#9793ad}
+.design-student-dialog[data-card-color=sand]{border-top-color:#b29a75}
+.design-card-opening .design-dialog-meta,.design-card-opening .design-dialog-selectors,.design-card-opening .design-dialog-actions,.design-card-opening .design-dialog-close{animation:design-card-details 440ms ease both}
+@keyframes design-card-details{0%,35%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.design-student-dialog{will-change:auto}.design-card-opening *{animation:none!important}}
+}
