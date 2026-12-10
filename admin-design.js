@@ -6,11 +6,22 @@
  const toggle=document.createElement('button');toggle.type='button';toggle.className='design-rail-toggle';toggle.textContent='☰';toggle.setAttribute('aria-label','展開功能選單');toggle.setAttribute('aria-expanded','false');
  sidebar.querySelector('h2').after(toggle);toggle.onclick=()=>{const expanded=app.classList.toggle('rail-expanded');toggle.setAttribute('aria-expanded',String(expanded));toggle.setAttribute('aria-label',expanded?'收合功能選單':'展開功能選單')};
  const icons={home:'▦',mine:'▤',semesterIsp:'▤',timetable:'▦',grade:'▥',ispReceipt:'▧',teacherContacts:'✉'};
- sidebar.querySelectorAll('.nav[data-view]').forEach(button=>{const label=button.dataset.view==='mine'?'ISP':button.textContent.replace(/^[^\p{L}\p{N}]+/u,'').trim();button.textContent='';const icon=document.createElement('span');icon.className='design-nav-icon';icon.textContent=icons[button.dataset.view];icon.setAttribute('aria-hidden','true');const text=document.createElement('span');text.className='design-nav-label';text.textContent=label;button.append(icon,text);button.title=label;button.setAttribute('aria-label',label)});
+ sidebar.querySelectorAll('.nav[data-view]').forEach(button=>{const label=button.dataset.view==='mine'?'ISP':button.dataset.view==='timetable'?'格式優化':button.textContent.replace(/^[^\p{L}\p{N}]+/u,'').trim();button.textContent='';const icon=document.createElement('span');icon.className='design-nav-icon';icon.textContent=icons[button.dataset.view];icon.setAttribute('aria-hidden','true');const text=document.createElement('span');text.className='design-nav-label';text.textContent=label;button.append(icon,text);button.title=label;button.setAttribute('aria-label',label)});
  const semesterNav=sidebar.querySelector('[data-view="semesterIsp"]');semesterNav.classList.add('design-secondary-nav');
  for(const id of ['mine','semesterIsp']){
   const tabs=document.createElement('div');tabs.className='design-isp-tabs';tabs.setAttribute('aria-label','ISP 文件類別');
   for(const [view,label]of [['mine','新生 ISP 總表'],['semesterIsp','學期 ISP 表單']]){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=view===id?'active':'';b.setAttribute('aria-current',view===id?'page':'false');b.onclick=()=>sidebar.querySelector(`[data-view="${view}"]`).click();tabs.append(b)}
+  $(id).prepend(tabs);
+ }
+ // Group format tools in the navigation while retaining both original pages and handlers.
+ const formatNav=sidebar.querySelector('[data-view="timetable"]');
+ sidebar.querySelector('[data-view="grade"]').classList.add('design-secondary-nav');
+ for(const id of ['timetable','grade']){
+  const tabs=document.createElement('div');tabs.className='design-isp-tabs design-format-tabs';tabs.setAttribute('aria-label','格式優化類別');
+  for(const [view,label]of [['timetable','課表格式優化'],['grade','成績格式優化']]){
+   const button=document.createElement('button');button.type='button';button.textContent=label;button.className=view===id?'active':'';button.setAttribute('aria-current',view===id?'page':'false');
+   button.onclick=()=>sidebar.querySelector(`[data-view="${view}"]`).click();tabs.append(button);
+  }
   $(id).prepend(tabs);
  }
  const dialog=document.createElement('dialog');dialog.className='design-student-dialog';dialog.setAttribute('aria-labelledby','design-student-title');document.body.append(dialog);
@@ -103,6 +114,6 @@
   list.addEventListener('click',e=>{if(suppress&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();suppress=false}},true);list.addEventListener('dragstart',e=>{if(drag)e.preventDefault()});schedule();
  }
  ['docList','semesterIspList'].forEach(id=>{if($(id))enhanceRack($(id))});
- const updateNav=()=>{const ispVisible=['mine','semesterIsp','ispEditor','semesterIspEditor'].some(id=>$(id)&&!$(id).classList.contains('hidden'));sidebar.querySelector('[data-view="mine"]').classList.toggle('design-isp-active',ispVisible)};
+ const updateNav=()=>{formatNav.classList.toggle('design-format-active',['timetable','grade'].some(id=>!$(id).classList.contains('hidden')));const ispVisible=['mine','semesterIsp','ispEditor','semesterIspEditor'].some(id=>$(id)&&!$(id).classList.contains('hidden'));sidebar.querySelector('[data-view="mine"]').classList.toggle('design-isp-active',ispVisible)};
  for(const page of document.querySelectorAll('.page'))new MutationObserver(updateNav).observe(page,{attributes:true,attributeFilter:['class']});updateNav();
 })();

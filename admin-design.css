@@ -16,3 +16,5 @@ body{background:#f2f6f8;font-size:16px;line-height:1.65}button{font:inherit;font
 @keyframes design-card-details{0%,35%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.design-student-dialog{will-change:auto}.design-card-opening *{animation:none!important}}
 }
+
+@media screen{.sidebar .nav.design-format-active{background:#deebf1;color:#355e77;box-shadow:inset 3px 0 #5e8ba3}}
