@@ -1,0 +1,53 @@
+// Use the existing adminDocuments workspace rules; no rule or student record changes.
+import {getApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,collection,query,where,getDocs,getDoc,doc,addDoc,runTransaction,updateDoc,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const db=getFirestore(getApp()),auth=getAuth(getApp());
+const config=doc(db,'settings','adminAccess'),type='VOUCHER';
+const norm=value=>String(value||'').trim().toLowerCase();
+function check(session){
+ if(!session||auth.currentUser?.uid!==session.uid||norm(auth.currentUser?.email)!==session.email)throw new Error('登入狀態已變更，請重新登入。');
+}
+export async function getVoucherSession(){
+ const user=auth.currentUser;if(!user)return null;
+ const email=norm(user.email),uid=user.uid;
+ const snap=await getDoc(config),data=snap.data()||{},base=data.users?.[email];
+ let access=base?.enabled===true?base:null;
+ if(!access){const assistant=await getDoc(doc(db,'administrativeAssistants',email));const a=assistant.data();if(a?.enabled===true&&a.ownerEmail)access={...a,role:'assistant'};}
+ const ownerEmail=access?.role==='assistant'?norm(access.ownerEmail):email;
+ if(!access||!ownerEmail)throw new Error('沒有行政文書使用權限。');
+ const session={email,uid,ownerEmail,isAdmin:base?.enabled===true&&base.role==='admin',projects:Array.isArray(data.voucherProjectNames)?data.voucherProjectNames.filter(p=>typeof p==='string'):[]};
+ check(session);return session;
+}
+export async function readVoucherRecords(session){
+ check(session);
+ const snap=await getDocs(query(collection(db,'adminDocuments'),where('ownerEmail','==',session.ownerEmail)));
+ check(session);return snap.docs.filter(d=>d.data().type===type).map(d=>({id:d.id,...d.data()}));
+}
+export async function readVoucherRecord(session,id){
+ check(session);const snap=await getDoc(doc(db,'adminDocuments',id));check(session);const data=snap.data();
+ if(!snap.exists()||data.type!==type||data.ownerEmail!==session.ownerEmail)throw new Error('找不到此核銷紀錄。');
+ return {id:snap.id,...data};
+}
+export async function saveVoucherRecord(session,{id,revision,title,sheets}){
+ check(session);
+ const payload={title,sheets,updatedAt:serverTimestamp(),lastEditorUid:session.uid,lastEditorEmail:session.email};
+ if(!id){
+  const ref=await addDoc(collection(db,'adminDocuments'),{...payload,type,ownerEmail:session.ownerEmail,ownerUid:session.uid,createdByUid:session.uid,createdByEmail:session.email,createdAt:serverTimestamp(),revision:1});
+  return {id:ref.id,revision:1};
+ }
+ const ref=doc(db,'adminDocuments',id);
+ return runTransaction(db,async tx=>{
+  check(session);const snap=await tx.get(ref),old=snap.data();
+  if(!snap.exists()||old.type!==type||old.ownerEmail!==session.ownerEmail)throw new Error('此筆核銷不存在或無權限。');
+  if((old.revision||0)!==revision)throw new Error('此筆核銷已在其他裝置更新。為避免覆蓋，請先保留本次內容後重新開啟。');
+  tx.update(ref,{...payload,revision:revision+1});
+  return {id,revision:revision+1};
+ });
+}
+export async function saveVoucherProjects(session,projects){
+ check(session);if(!session.isAdmin)throw new Error('僅管理員可以設定計畫名稱。');
+ // Dedicated field only. Do not replace the permission map or any existing setting.
+ await updateDoc(config,{voucherProjectNames:projects});
+ check(session);
+}
