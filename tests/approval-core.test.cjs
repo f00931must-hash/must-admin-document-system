@@ -15,3 +15,12 @@ test('completed approval + voucher merge in checklist order, retaining separate 
  const r=createReimbursementWord(Zip,'v',checklist,sheets,'a',a);assert.ok(r.indexOf('野FUN')<r.indexOf('ABC'));assert.equal((r.match(/<w:sectPr>/g)||[]).length,2);assert.match(r,/ReimbursementVoucherNormal/);
  const reversed=createReimbursementWord(Zip,'v',checklist.reverse(),sheets,'a',a);assert.ok(reversed.indexOf('ABC')<reversed.indexOf('野FUN'));
 });
+test('ROC inputs and saved AD legacy values render identically; only leading center prefix removed',async()=>{
+ const {rocDate,displayRocDate,approvalFundingOptions}=await import('../approval-core.mjs');
+ assert.equal(rocDate('115/11/8'),'115年11月08日');
+ assert.equal(rocDate('115年11月08日'),'115年11月08日');
+ assert.equal(displayRocDate('2026-11-08'),'115/11/08');
+ assert.throws(()=>rocDate('115/2/29'));
+ assert.equal(rocDate('113/2/29'),'113年02月29日');
+ assert.deepEqual(approvalFundingOptions(['諮商中心-甲','諮商中心－乙','甲','其他計畫','諮商中心-甲-諮商中心-乙']),['甲','乙','其他計畫','甲-諮商中心-乙']);
+});

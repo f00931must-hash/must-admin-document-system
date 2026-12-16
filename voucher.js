@@ -1,10 +1,10 @@
 import {approvalTemplate} from './approval-template.js?v=1';
-import {approvalFields,blankApproval} from './approval-core.mjs?v=1';
+import {approvalFields,blankApproval,displayRocDate,approvalFundingOptions} from './approval-core.mjs?v=2';
 import {blankVoucher,copyVoucher,amountCells,renderVoucherXml} from './voucher-core.mjs?v=3';
 import {voucherTemplate} from './voucher-template.js?v=3';
 import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop} from './voucher-storage.js?v=3';
 import {defaultSop,getSop,validTemplate,newChecklist,caseChecklist,checklistCounts,updateStatus} from './voucher-checklist.mjs?v=1';
-import {downloadableWordItems,createReimbursementWord,createApprovalWord,reimbursementFilename} from './voucher-word.mjs?v=2';
+import {downloadableWordItems,createReimbursementWord,createApprovalWord,reimbursementFilename} from './voucher-word.mjs?v=3';
 const $=id=>document.getElementById(id);
 const root=$('voucher');
 if(root){
@@ -55,6 +55,11 @@ if(root){
   for(const p of projects)projectSelect.add(new Option(p,p));
   if(v&&!projects.includes(v))projectSelect.add(new Option(v+'（原設定）',v));
   projectSelect.value=v;
+  const fundingSelect=approvalInput('funding'),fundingOptions=approvalFundingOptions(projects),selected=approval.funding||'';
+  fundingSelect.replaceChildren(new Option('請選擇經費來源',''));
+  for(const f of fundingOptions)fundingSelect.add(new Option(f,f));
+  if(selected&&!fundingOptions.includes(selected))fundingSelect.add(new Option(selected+'（原設定）',selected));
+  fundingSelect.value=selected;
  }
  function updateAmount(){
   let values;
@@ -64,7 +69,7 @@ if(root){
  }
  function render(){
   updateOptions();
-  for(const name of approvalFields)approvalInput(name).value=approval[name]??'';
+  for(const name of approvalFields)approvalInput(name).value=['date','endDate'].includes(name)?displayRocDate(approval[name]):approval[name]??'';
   for(const name of fields)input(name).value=sheets[active][name]??'';
   tabs.replaceChildren(...sheets.map((_,i)=>{
    const b=document.createElement('button');b.type='button';b.className=i===active?'primary':'secondary';b.textContent='第 '+(i+1)+' 張';
@@ -172,7 +177,7 @@ if(root){
  $('voucherRefresh').onclick=refresh;$('voucherSearch').oninput=renderList;$('voucherTitle').oninput=changed;
  approvalForm.addEventListener('submit',e=>e.preventDefault());
  const changeApproval=e=>{if(!authorized()||busy||!editing||!approvalFields.includes(e.target.name))return;approval[e.target.name]=e.target.value;changed();};
- approvalForm.addEventListener('input',changeApproval);approvalForm.addEventListener('change',changeApproval);
+ approvalForm.addEventListener('input',changeApproval);approvalForm.addEventListener('change',e=>{if(['date','endDate'].includes(e.target.name))e.target.value=displayRocDate(e.target.value);changeApproval(e);});
  editor.addEventListener('submit',e=>e.preventDefault());
  function changeField(e){if(!authorized()||busy||!editing||!fields.includes(e.target.name))return;sheets[active][e.target.name]=e.target.value;changed();if(e.target.name==='amount')updateAmount();}
  editor.addEventListener('input',changeField);editor.addEventListener('change',changeField);

@@ -17,11 +17,11 @@
 <div class="voucher-checklist-table" role="table" aria-label="核銷文件順序"><div class="voucher-checklist-row voucher-checklist-header" role="row"><span role="columnheader">順序／文件</span><span role="columnheader">完成</span><span role="columnheader">無需提供</span><span role="columnheader">操作</span></div><div id="voucherChecklistRows" role="rowgroup"></div></div>
 </div>
 <div id="voucherApprovalPane" class="hidden editor-card"><div class="voucher-tools"><h2>核銷簽呈紙</h2><button id="voucherApprovalDownload" class="primary" type="button">下載 Word</button></div><form id="voucherApprovalForm" class="voucher-grid">
-<label>簽呈日期<input type="date" name="date"></label>
+<label>簽呈日期（民國）<input name="date" inputmode="text" maxlength="12" placeholder="例如：115/11/11"></label>
 <label>活動名稱<input name="activity" maxlength="80" placeholder="例如：野FUN行動"></label>
-<label>活動完成日期<input type="date" name="endDate"></label>
+<label>活動完成日期（民國）<input name="endDate" inputmode="text" maxlength="12" placeholder="例如：115/11/08"></label>
 <label>經費總額<input name="amount" inputmode="numeric" maxlength="10" placeholder="例如：143889"></label>
-<label class="voucher-wide">經費來源（「工作計畫」前的文字）<input name="funding" maxlength="150" placeholder="例如：115年度教育部補助大專校院輔導身心障礙學生"></label>
+<label class="voucher-wide">經費來源<select name="funding"><option value="">請選擇經費來源</option></select></label>
 <label>會辦單位編號<input name="number" maxlength="40" placeholder="例如：G20261207069"></label>
 </form></div>
 <div id="voucherSheetsPane" class="hidden">
@@ -253,6 +253,6 @@
 <div class="actions"><button type="button" id="regenerateTeacherSummaryBtn" class="secondary">重新 AI 產生</button><button type="button" id="downloadTeacherSummaryBtn" class="primary">下載任課老師版 Word</button><button type="button" id="newbornBackToTopBtn" class="secondary">↑ 回到最上面</button></div>
 </section>
 <div class="actions sticky-actions"><button type="submit" class="primary">儲存草稿</button><button type="button" id="downloadBtn" class="secondary">下載 ISP 總表 Word</button><button type="button" id="generateTeacherSummaryBtn" class="secondary">產生任課老師 ISP 摘要</button></div>
-</form></section></main></div><script type="module" src="app.js?v=20261216-voucher7"></script><script defer src="admin-design.js?v=20261216-sidebar-expanded"></script></body></html>
+</form></section></main></div><script type="module" src="app.js?v=20261216-voucher8"></script><script defer src="admin-design.js?v=20261216-sidebar-expanded"></script></body></html>
 
 

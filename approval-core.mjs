@@ -1,11 +1,31 @@
 import {escapeXml} from './voucher-core.mjs?v=3';
 export const approvalFields=['date','activity','endDate','amount','funding','number'];
 export const blankApproval=()=>Object.fromEntries(approvalFields.map(k=>[k,'']));
+// Older records stored ISO/Gregorian dates; new input is ROC.
+function rocDateParts(value){
+ const raw=String(value??'').trim();
+ let m=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/),y,month,day;
+ if(m){y=Number(m[1])-1911;month=Number(m[2]);day=Number(m[3]);}
+ else{
+  m=raw.match(/^(\d{1,3})[\/-](\d{1,2})[\/-](\d{1,2})$/)||raw.match(/^(\d{1,3})年(\d{1,2})月(\d{1,2})日$/);
+  if(!m)throw new Error('請輸入民國日期，例如 115/11/08。');
+  y=Number(m[1]);month=Number(m[2]);day=Number(m[3]);
+ }
+ const g=y+1911,dt=new Date(Date.UTC(g,month-1,day));
+ if(y<1||y>999||dt.getUTCFullYear()!==g||dt.getUTCMonth()!==month-1||dt.getUTCDate()!==day)throw new Error('日期格式不正確，請確認民國年月日。');
+ return [String(y),String(month).padStart(2,'0'),String(day).padStart(2,'0')];
+}
 export function rocDate(value){
- if(!/^\d{4}-\d{2}-\d{2}$/.test(value))throw new Error('日期格式不正確。');
- const [y,m,d]=value.split('-').map(Number),dt=new Date(Date.UTC(y,m-1,d));
- if(y<1912||dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m-1||dt.getUTCDate()!==d)throw new Error('日期格式不正確。');
- return (y-1911)+'年'+String(m).padStart(2,'0')+'月'+String(d).padStart(2,'0')+'日';
+ const [y,m,d]=rocDateParts(value);return y+'年'+m+'月'+d+'日';
+}
+export function displayRocDate(value){
+ if(!value)return '';
+ try{return rocDateParts(value).join('/');}catch{return String(value);}
+}
+// Reuse the admin-maintained project list. Strip just the leading prefix,
+// not later occurrences or any of the project's other wording.
+export function approvalFundingOptions(projects){
+ return [...new Set((Array.isArray(projects)?projects:[]).filter(p=>typeof p==='string').map(p=>p.trim().replace(/^諮商中心\s*[-－–—]\s*/, '').trim()).filter(Boolean))];
 }
 export function approvalTokens(data){
  const a={...blankApproval(),...data};
