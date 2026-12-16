@@ -21,6 +21,14 @@ export function reportTokens(data){
  const organizer=lines(r.unit.trim());organizer[organizer.length-1]+='-'+r.person.trim();
  return {year:r.year,activity:r.activity.trim(),dates,organizer,location:r.location.trim(),participants:[...fixedReportParticipants],headcount:'共計'+Number(r.count)+'人次',purpose:lines(r.purpose).map(x=>x.replace(/^\s*[一二三四五六七八九十百]+、\s*/,'')),process:lines(r.process),review:lines(r.review),outcome:lines(r.outcome)};
 }
+// Match the list marker's actual width instead of the source's oversized
+// 1300-twip hanging indent. Plain headings/prose start at the cell edge.
+function alignProcessParagraph(paragraph,line){
+ const prefix=String(line).match(/^(?:[一二三四五六七八九十百]+、|[0-9]+[.、]|[（(][一二三四五六七八九十百0-9]+[）)])([ \u3000]*)/);
+ const width=prefix?[...prefix[0]].reduce((n,c)=>n+(c.charCodeAt(0)<128?0.5:1),0):0;
+ const twips=Math.round(width*240);
+ return paragraph.replace(/<w:ind\b[^>]*\/>/,'<w:ind w:left="'+twips+'" w:hanging="'+twips+'"/>');
+}
 export function renderReportXml(xml,data){
  const values=reportTokens(data);let seq=0;
  return xml.replace(/<w:p(?=[\s>])[^>]*>[\s\S]*?<\/w:p>/g,p=>{
@@ -29,6 +37,7 @@ export function renderReportXml(xml,data){
   const items=Array.isArray(value)?value:[value];
   return items.map((line,i)=>{
    let out=p.replace(m[0],escapeXml(line));
+   if(m[1]==='process')out=alignProcessParagraph(out,line);
    // Each repeated paragraph receives a unique Word paragraph ID.
    if(i)out=out.replace(/w14:paraId="[^"]*"/g,()=> 'w14:paraId="'+(0x71000000+(++seq)).toString(16).toUpperCase()+'"');
    return out;

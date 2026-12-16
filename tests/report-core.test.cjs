@@ -23,3 +23,10 @@ test('participants are fixed in new forms and exported Word, regardless of old v
  const xml=renderReportXml('<w:p><w:r><w:t>{R_participants}</w:t></w:r></w:p>',data);
  assert.match(xml,/1\.資源教室學生及其協助同學.*2\.資源教室輔導人員/);
 });
+test('process paragraphs align continuation lines to the marker width, without changing other paragraphs',async()=>{
+ const {renderReportXml}=await import('../report-core.mjs');
+ const p=k=>'<w:p><w:pPr><w:ind w:left="1300" w:hanging="1300"/></w:pPr><w:r><w:t>{R_'+k+'}</w:t></w:r></w:p>';
+ const xml=renderReportXml(p('process')+p('review'),{...data,process:'第一天\n一、活動集合\n二、 活動進行\n十一、活動結束'});
+ const ind=[...xml.matchAll(/<w:ind w:left="(\d+)"/g)].map(x=>Number(x[1]));
+ assert.deepEqual(ind,[0,480,600,720,1300]);
+});
