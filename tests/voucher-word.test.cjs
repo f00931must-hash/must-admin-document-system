@@ -22,3 +22,5 @@ test('one native Word package contains all voucher sheets in order, with no page
  assert.equal(reimbursementFilename('野FUN／行動'),'野FUN／行動_完整核銷資料.docx');
  assert.throws(()=>createReimbursementWord(FakeZip,'template',checklist,[...sheets,{...sheets[0],amount:''}]),/第 4 張/);
 });
+
+test('external SOP entries 08 to 11 are excluded from Word',async()=>{const {downloadableWordItems}=await import('../voucher-word.mjs');const rows=['purchase','budget','plan','insurance'].map(id=>({id,status:'complete'}));assert.deepEqual(downloadableWordItems(rows),[]);});

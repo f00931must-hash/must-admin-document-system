@@ -4,11 +4,11 @@ import {reportTemplate} from './report-template.js?v=1';
 import {reportFields,blankReport} from './report-core.mjs?v=3';
 import {approvalTemplate} from './approval-template.js?v=2';
 import {approvalFields,blankApproval,displayRocDate,approvalFundingOptions} from './approval-core.mjs?v=2';
-import {blankVoucher,copyVoucher,amountCells,renderVoucherXml} from './voucher-core.mjs?v=4';
+import {blankVoucher,copyVoucher,amountCells,renderVoucherXml,voucherPurposeItem,voucherPurposeText} from './voucher-core.mjs?v=5';
 import {voucherTemplate} from './voucher-template.js?v=4';
 import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop,saveVoucherSettlementItems} from './voucher-storage.js?v=8';
 import {defaultSop,getSop,validTemplate,newChecklist,caseChecklist,checklistCounts,updateStatus} from './voucher-checklist.mjs?v=1';
-import {downloadableWordItems,createReimbursementWord,createApprovalWord,createReportWord,createPhotosWord,createSettlementWord,reimbursementFilename} from './voucher-word.mjs?v=10';
+import {downloadableWordItems,createReimbursementWord,createApprovalWord,createReportWord,createPhotosWord,createSettlementWord,reimbursementFilename} from './voucher-word.mjs?v=11';
 const $=id=>document.getElementById(id);
 const root=$('voucher');
 if(root){
@@ -152,7 +152,8 @@ if(root){
   updateOptions();renderPhotos();renderSettlement();
   for(const name of reportFields)reportInput(name).value=['startDate','endDate'].includes(name)?displayRocDate(report[name]):report[name]??'';
   for(const name of approvalFields)approvalInput(name).value=['date','endDate'].includes(name)?displayRocDate(approval[name]):approval[name]??'';
-  for(const name of fields)input(name).value=sheets[active][name]??'';
+  for(const name of fields)input(name).value=name==='purpose'?voucherPurposeItem(sheets[active].purpose):sheets[active][name]??'';
+  $('voucherPurposePreview').textContent='完整用途說明：'+voucherPurposeText(sheets[active].purpose);
   tabs.replaceChildren(...sheets.map((_,i)=>{
    const b=document.createElement('button');b.type='button';b.className=i===active?'primary':'secondary';b.textContent='第 '+(i+1)+' 張';
    b.setAttribute('aria-current',i===active?'true':'false');b.onclick=()=>{if(!authorized()||busy)return;active=i;render();};return b;
@@ -289,7 +290,7 @@ if(root){
  const changeApproval=e=>{if(!authorized()||busy||!editing||!approvalFields.includes(e.target.name))return;approval[e.target.name]=e.target.value;changed();};
  approvalForm.addEventListener('input',changeApproval);approvalForm.addEventListener('change',e=>{if(['date','endDate'].includes(e.target.name))e.target.value=displayRocDate(e.target.value);changeApproval(e);});
  editor.addEventListener('submit',e=>e.preventDefault());
- function changeField(e){if(!authorized()||busy||!editing||!fields.includes(e.target.name))return;sheets[active][e.target.name]=e.target.value;changed();if(e.target.name==='amount')updateAmount();}
+ function changeField(e){if(!authorized()||busy||!editing||!fields.includes(e.target.name))return;sheets[active][e.target.name]=e.target.name==='purpose'?voucherPurposeItem(e.target.value):e.target.value;changed();if(e.target.name==='amount')updateAmount();if(e.target.name==='purpose')$('voucherPurposePreview').textContent='完整用途說明：'+voucherPurposeText(e.target.value);}
  editor.addEventListener('input',changeField);editor.addEventListener('change',changeField);
  $('voucherAdd').onclick=()=>{if(!authorized()||busy||!editing)return;if(sheets.length>=100){message('每筆核銷最多 100 張。',true);return;}sheets.push(copyVoucher(sheets[0]));active=sheets.length-1;changed();render();message('已複製第一張資料，請填寫本張金額。');amountInput.focus();};
  $('voucherRemove').onclick=()=>{if(!authorized()||busy||active===0||!confirm('確定移除第 '+(active+1)+' 張？儲存前不會變更雲端紀錄。'))return;sheets.splice(active,1);active=Math.min(active,sheets.length-1);changed();render();message();};

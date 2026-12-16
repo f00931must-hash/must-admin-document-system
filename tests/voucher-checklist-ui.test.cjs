@@ -56,6 +56,8 @@ test('first page is checklist; controls update progress and save without touchin
  get('voucherSettlementRows').children[1].querySelectorAll('button')[2].onclick();assert.equal(get('voucherSettlementBudget').textContent,'16,800');
  get('voucherChecklistRows').children[6].querySelector('button').onclick();assert.equal(get('voucherSheetsPane').classList.contains('hidden'),false);
  assert.deepEqual(get('payment').children.map(c=>c.value),['','核銷(待付款)','管理費沖轉','借支核銷(漢龍簽)']);
+ get('voucherForm').listeners.input({target:{name:'purpose',value:'餐費'}});assert.equal(get('voucherPurposePreview').textContent,'完整用途說明：'+core.voucherPurposePrefix+'餐費');
+ for(const i of [7,8,9,10])assert.equal(get('voucherChecklistRows').children[i].querySelectorAll('button').some(b=>b.textContent==='製作'),false);
  for(const [name,value] of Object.entries({account:'會計科目測試',summary:'摘要測試',payee:'付款對象測試',payment:'借支核銷(漢龍簽)',amount:'141489'}))get('voucherForm').listeners.input({target:{name,value}});
  assert.equal(get('voucherDetailAmount').value,'141,489');
  get('voucherAdd').onclick();
