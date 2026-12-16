@@ -3,7 +3,7 @@ const raw=fs.readFileSync(require('node:path').join(__dirname,'../voucher-storag
 function harness(role='teacher'){
  const auth={currentUser:{uid:'uid-1',email:'me@example.com'}}, writes=[],state={settings:{users:{'me@example.com':{enabled:true,role}},voucherProjectNames:['甲']},docs:{other:{type:'ISP',ownerEmail:'me@example.com',ownerUid:'uid-1'},voucher:{type:'VOUCHER',ownerEmail:'me@example.com',ownerUid:'uid-1',revision:3,title:'old'}}};
  const snap=(data,id)=>({id,data:()=>data,exists:()=>!!data});
- const ctx={getApp:()=>({}),getAuth:()=>auth,getFirestore:()=>({}),doc:(_,collection,key)=>({collection,key}),collection:(_,c)=>c,query:(c,w)=>({c,w}),where:(...args)=>args, getDoc:async r=>snap(r.collection==='settings'?state.settings:state.docs[r.key],r.key),getDocs:async()=>({docs:Object.entries(state.docs).map(([k,v])=>snap(v,k))}),serverTimestamp:()=>0,
+ const ctx={TextEncoder,getApp:()=>({}),getAuth:()=>auth,getFirestore:()=>({}),doc:(_,collection,key)=>({collection,key}),collection:(_,c)=>c,query:(c,w)=>({c,w}),where:(...args)=>args, getDoc:async r=>snap(r.collection==='settings'?state.settings:state.docs[r.key],r.key),getDocs:async()=>({docs:Object.entries(state.docs).map(([k,v])=>snap(v,k))}),serverTimestamp:()=>0,
  addDoc:async(c,data)=>{writes.push(['add',c,data]);return {id:'new'}},updateDoc:async(ref,payload)=>writes.push(['update',ref,payload]),
  runTransaction:async(_,fn)=>fn({get:async r=>snap(state.docs[r.key],r.key),update:(r,p)=>writes.push(['tx',r,p])})};
  const source=raw.replace(/^import .*;$/gm,'').replace(/export async function/g,'async function')+'\nthis.api={getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop}';

@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 test('case Word downloads only completed integrated document types',async()=>{
  const {downloadableWordItems}=await import('../voucher-word.mjs');
- const rows=[{id:'report',status:'pending'},{id:'voucher',status:'notRequired'},{id:'photos',status:'complete'}];
+ const rows=[{id:'report',status:'pending'},{id:'voucher',status:'notRequired'},{id:'photos',status:'pending'}];
  assert.equal(downloadableWordItems(rows).length,0);
  rows[1].status='complete';assert.deepEqual(downloadableWordItems(rows).map(r=>r.id),['voucher']);
  rows[1].status='pending';assert.equal(downloadableWordItems(rows).length,0);
