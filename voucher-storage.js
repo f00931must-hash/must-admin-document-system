@@ -16,7 +16,7 @@ export async function getVoucherSession(){
  if(!access){const assistant=await getDoc(doc(db,'administrativeAssistants',email));const a=assistant.data();if(a?.enabled===true&&a.ownerEmail)access={...a,role:'assistant'};}
  const ownerEmail=access?.role==='assistant'?norm(access.ownerEmail):email;
  if(!access||!ownerEmail)throw new Error('沒有行政文書使用權限。');
- const session={email,uid,ownerEmail,isAdmin:base?.enabled===true&&base.role==='admin',projects:Array.isArray(data.voucherProjectNames)?data.voucherProjectNames.filter(p=>typeof p==='string'):[]};
+ const session={email,uid,ownerEmail,isAdmin:base?.enabled===true&&base.role==='admin',projects:Array.isArray(data.voucherProjectNames)?data.voucherProjectNames.filter(p=>typeof p==='string'):[],sop:data.voucherChecklistTemplate||null};
  check(session);return session;
 }
 export async function readVoucherRecords(session){
@@ -29,9 +29,10 @@ export async function readVoucherRecord(session,id){
  if(!snap.exists()||data.type!==type||data.ownerEmail!==session.ownerEmail)throw new Error('找不到此核銷紀錄。');
  return {id:snap.id,...data};
 }
-export async function saveVoucherRecord(session,{id,revision,title,sheets}){
+export async function saveVoucherRecord(session,{id,revision,title,sheets,checklist}){
  check(session);
  const payload={title,sheets,updatedAt:serverTimestamp(),lastEditorUid:session.uid,lastEditorEmail:session.email};
+ if(Array.isArray(checklist))payload.checklist=checklist;
  if(!id){
   const ref=await addDoc(collection(db,'adminDocuments'),{...payload,type,ownerEmail:session.ownerEmail,ownerUid:session.uid,createdByUid:session.uid,createdByEmail:session.email,createdAt:serverTimestamp(),revision:1});
   return {id:ref.id,revision:1};
@@ -49,5 +50,12 @@ export async function saveVoucherProjects(session,projects){
  check(session);if(!session.isAdmin)throw new Error('僅管理員可以設定計畫名稱。');
  // Dedicated field only. Do not replace the permission map or any existing setting.
  await updateDoc(config,{voucherProjectNames:projects});
+ check(session);
+}
+
+export async function saveVoucherSop(session,template){
+ check(session);if(!session.isAdmin)throw new Error('僅管理員可以設定核銷 SOP。');
+ // Dedicated field only; never replace existing settings or records.
+ await updateDoc(config,{voucherChecklistTemplate:template});
  check(session);
 }

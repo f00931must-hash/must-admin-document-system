@@ -1,0 +1,30 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+class El {
+ constructor(tag='div'){this.tag=tag;this.children=[];this.value='';this.textContent='';this.dataset={};this.listeners={};this.attributes={};this.classes=new Set();this.classList={contains:k=>this.classes.has(k),toggle:(k,on)=>{if(on)this.classes.add(k);else this.classes.delete(k);}}}
+ append(...items){this.children.push(...items);}replaceChildren(...items){this.children=[...items];}add(item){this.children.push(item);}setAttribute(k,v){this.attributes[k]=v;}setCustomValidity(){}focus(){}addEventListener(k,f){this.listeners[k]=f;}
+ querySelectorAll(selector){const tags=selector.split(',');let found=[];for(const ch of this.children){if(tags.includes(ch.tag))found.push(ch);found.push(...ch.querySelectorAll(selector));}return found;}
+ querySelector(selector){return this.querySelectorAll(selector)[0];}
+ get lastElementChild(){return this.children.at(-1);}
+}
+test('first page is checklist; controls update progress and save without touching existing sheets',async()=>{
+ const core=await import('../voucher-core.mjs'),sop=await import('../voucher-checklist.mjs');
+ const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new El());return nodes.get(id)};
+ get('userEmail').textContent='老師\nme@example.com';get('voucherForm').elements={namedItem:k=>k==='project'?get('voucherProject'):k==='amount'?get('voucherAmount'):get(k)};
+ const pending=[];let saved=null;
+ const session={email:'me@example.com',ownerEmail:'me@example.com',uid:'uid-1',isAdmin:true,projects:['甲'],sop:null};
+ const ctx={...core,...sop,document:{getElementById:get,querySelector:()=>new El('button'),createElement:t=>new El(t)},Option:El,MutationObserver:class{observe(){}},window:{addEventListener(){}},localStorage:{getItem:()=>null},confirm:()=>true,console,getVoucherSession:async()=>session,readVoucherRecords:async()=>[],readVoucherRecord:async()=>({id:'old',title:'舊核銷',revision:1,sheets:[{budget:'專案',project:'甲',number:'A',amount:'100',purpose:'test'}],checklist:sop.newChecklist()}),saveVoucherRecord:async(s,r)=>{saved=r;return {id:'new',revision:1};},saveVoucherProjects:async()=>{},saveVoucherSop:async()=>{},voucherTemplate:''};
+ const source=fs.readFileSync(require('node:path').join(__dirname,'../voucher.js'),'utf8').replace(/^import .*;$/gm,'');
+ vm.runInNewContext(source,ctx);
+ await new Promise(r=>setImmediate(r));
+ get('voucherNew').onclick();
+ assert.equal(get('voucherChecklistPane').classList.contains('hidden'),false);
+ assert.equal(get('voucherSheetsPane').classList.contains('hidden'),true);
+ assert.equal(get('voucherChecklistRows').children.length,11);
+ const row0=get('voucherChecklistRows').children[0];row0.querySelectorAll('input')[0].onchange();
+ const row10=get('voucherChecklistRows').children[10];row10.querySelectorAll('input')[1].onchange();
+ assert.equal(get('voucherChecklistProgressText').textContent,'2 / 11');
+ get('voucherTitle').value='野FUN行動';await get('voucherSave').onclick();
+ assert.equal(saved.title,'野FUN行動');assert.equal(saved.checklist[0].status,'complete');assert.equal(saved.checklist[10].status,'notRequired');assert.equal(saved.sheets.length,1);
+ get('voucherChecklistRows').children[6].querySelector('button').onclick();assert.equal(get('voucherSheetsPane').classList.contains('hidden'),false);
+ get('voucherChecklistTab').onclick();assert.equal(get('voucherChecklistProgressText').textContent,'2 / 11');
+});
