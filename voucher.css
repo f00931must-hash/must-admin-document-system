@@ -62,3 +62,17 @@
 #voucher .voucher-photo-frame img{width:100%;height:100%;object-fit:contain}
 #voucher .voucher-photo-card label{min-width:0}#voucher .voucher-photo-card input[type=file]{width:100%}
 @media(max-width:720px){#voucher .voucher-photo-grid{grid-template-columns:1fr}}
+#voucher .voucher-settlement-scroll{overflow-x:auto;margin:12px 0;max-width:100%}
+#voucher .voucher-settlement-table{border-collapse:collapse;width:100%;min-width:1000px;table-layout:fixed}
+#voucher .voucher-settlement-table th,#voucher .voucher-settlement-table td{border:1px solid #cdd9e1;padding:8px;vertical-align:middle}
+#voucher .voucher-settlement-table th{background:#eef4f8;color:#334e60}
+#voucher .voucher-settlement-table th:nth-child(1){width:54px}
+#voucher .voucher-settlement-table th:nth-child(2){width:130px}
+#voucher .voucher-settlement-table th:nth-child(3){width:200px}
+#voucher .voucher-settlement-table th:nth-child(4),#voucher .voucher-settlement-table th:nth-child(5),#voucher .voucher-settlement-table th:nth-child(6){width:111px}
+#voucher .voucher-settlement-table th:nth-child(8){width:105px}
+#voucher .voucher-settlement-table input,#voucher .voucher-settlement-table textarea{width:100%;min-width:0;box-sizing:border-box;padding:7px}
+#voucher .voucher-settlement-table textarea{min-height:65px;resize:vertical}
+#voucher .voucher-settlement-table .settlement-amount{text-align:right;font-variant-numeric:tabular-nums}
+#voucher .voucher-settlement-table tfoot td{background:#e4f1ea;font-weight:bold;text-align:right;white-space:pre-line}
+#voucher .voucher-settlement-table td:last-child button{padding:5px;margin:2px}

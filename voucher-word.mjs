@@ -1,3 +1,4 @@
+import {settlementDocumentParts} from './settlement-core.mjs?v=1';
 import {photoDocumentParts,addPhotoParts} from './photo-core.mjs?v=1';
 import {renderReportXml} from './report-core.mjs?v=3';
 import {renderApprovalXml} from './approval-core.mjs?v=2';
@@ -5,7 +6,7 @@ import {renderVoucherXml} from './voucher-core.mjs?v=3';
 
 // Register a document ID only once its native Word generator and combined
 // document integration are complete. Status alone does not make it exportable.
-const wordIds=new Set(['approval','report','photos','voucher']);
+const wordIds=new Set(['approval','report','photos','settlement','voucher']);
 export function downloadableWordItems(checklist){
  return checklist.filter(item=>item.status==='complete'&&wordIds.has(item.id));
 }
@@ -64,15 +65,21 @@ export function createPhotosWord(PizZip,approvalTemplate,photos){
  addPhotoParts(zip,p.items);zip.file('word/document.xml',base.prefix+p.body+p.section+base.suffix);
  return zip.generate({type:'blob',mimeType});
 }
-export function createReimbursementWord(PizZip,template,checklist,sheets,approvalTemplate,approval,reportTemplate,report,photos){
+export function createSettlementWord(PizZip,approvalTemplate,settlement,report,approval){
+ const zip=new PizZip(approvalTemplate,{base64:true}),base=splitDocument(zip.file('word/document.xml').asText()),p=settlementDocumentParts(settlement,report,approval);
+ zip.file('word/document.xml',base.prefix+p.body+p.section+base.suffix);
+ return zip.generate({type:'blob',mimeType});
+}
+export function createReimbursementWord(PizZip,template,checklist,sheets,approvalTemplate,approval,reportTemplate,report,photos,settlement){
  const items=downloadableWordItems(checklist);
  if(!items.length)throw new Error('目前沒有已完成且可由系統下載 Word 的文件。');
- const hasApproval=items.some(i=>i.id==='approval'),hasVoucher=items.some(i=>i.id==='voucher'),hasReport=items.some(i=>i.id==='report'),hasPhotos=items.some(i=>i.id==='photos');
+ const hasApproval=items.some(i=>i.id==='approval'),hasVoucher=items.some(i=>i.id==='voucher'),hasReport=items.some(i=>i.id==='report'),hasPhotos=items.some(i=>i.id==='photos'),hasSettlement=items.some(i=>i.id==='settlement');
  if(hasVoucher)validateVoucherSheets(sheets);
  if(items.length===1){
   if(hasApproval)return createApprovalWord(PizZip,approvalTemplate,approval);
   if(hasReport)return createReportWord(PizZip,reportTemplate,report);
   if(hasPhotos)return createPhotosWord(PizZip,approvalTemplate,photos);
+  if(hasSettlement)return createSettlementWord(PizZip,approvalTemplate,settlement,report,approval);
   const zip=new PizZip(template,{base64:true});
   zip.file('word/document.xml',renderVoucherXml(zip.file('word/document.xml').asText(),sheets).replace(/<w:pgNumType\b[^>]*\/>/g,''));
   return zip.generate({type:'blob',mimeType});
@@ -86,6 +93,7 @@ export function createReimbursementWord(PizZip,template,checklist,sheets,approva
   mergeReportParts(zip,rzip);docsById.report=r;
  }
  if(hasPhotos){const p=photoDocumentParts(photos);addPhotoParts(zip,p.items);docsById.photos=p;}
+ if(hasSettlement)docsById.settlement=settlementDocumentParts(settlement,report,approval);
  if(hasVoucher){
   const vzip=new PizZip(template,{base64:true}),v=splitDocument(renderVoucherXml(vzip.file('word/document.xml').asText(),sheets));
   v.body=v.body.replace(/<w:pStyle w:val="Normal"\/>/g,'<w:pStyle w:val="ReimbursementVoucherNormal"/>').replace(/<wp:docPr id="(\d+)"/g,(_,id)=>'<wp:docPr id="'+(Number(id)+10000)+'"');

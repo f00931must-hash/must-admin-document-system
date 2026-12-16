@@ -7,15 +7,16 @@ class El {
  get lastElementChild(){return this.children.at(-1);}
 }
 test('first page is checklist; controls update progress and save without touching existing sheets',async()=>{
- const core=await import('../voucher-core.mjs'),sop=await import('../voucher-checklist.mjs'),approval=await import('../approval-core.mjs'),report=await import('../report-core.mjs'),photos=await import('../photo-core.mjs');
+ const core=await import('../voucher-core.mjs'),sop=await import('../voucher-checklist.mjs'),approval=await import('../approval-core.mjs'),report=await import('../report-core.mjs'),photos=await import('../photo-core.mjs'),settlement=await import('../settlement-core.mjs');
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new El());return nodes.get(id)};
  get('userEmail').textContent='老師\nme@example.com';get('voucherForm').elements={namedItem:k=>k==='project'?get('voucherProject'):k==='amount'?get('voucherAmount'):get(k)};
+ get('voucherSettlementForm').elements={namedItem:k=>get('settlement-'+k)};
  get('voucherPhotosForm').elements={namedItem:k=>get('photos-'+k)};
  get('voucherReportForm').elements={namedItem:k=>get('report-'+k)};
  get('voucherApprovalForm').elements={namedItem:k=>get('approval-'+k)};
  const pending=[];let saved=null;
  const session={email:'me@example.com',ownerEmail:'me@example.com',uid:'uid-1',isAdmin:true,projects:['諮商中心-甲','諮商中心－乙'],personNames:['甲老師','乙老師'],sop:null};
- const ctx={...core,...sop,...approval,...report,...photos,document:{getElementById:get,querySelector:()=>new El('button'),createElement:t=>new El(t)},Option:class extends El{constructor(label,value){super('option');this.textContent=label;this.value=value;}},MutationObserver:class{observe(){}},window:{addEventListener(){}},localStorage:{getItem:()=>null},confirm:()=>true,console,getVoucherSession:async()=>session,readVoucherRecords:async()=>[],readVoucherRecord:async()=>({id:'old',title:'舊核銷',revision:1,sheets:[{budget:'專案',project:'甲',number:'A',amount:'100',purpose:'test'}],checklist:sop.newChecklist()}),saveVoucherRecord:async(s,r)=>{saved=r;return {id:'new',revision:1};},saveVoucherProjects:async()=>{},saveVoucherSop:async()=>{},voucherTemplate:''};
+ const ctx={...core,...sop,...approval,...report,...photos,...settlement,document:{getElementById:get,querySelector:()=>new El('button'),createElement:t=>new El(t)},Option:class extends El{constructor(label,value){super('option');this.textContent=label;this.value=value;}},MutationObserver:class{observe(){}},window:{addEventListener(){}},localStorage:{getItem:()=>null},confirm:()=>true,console,getVoucherSession:async()=>session,readVoucherRecords:async()=>[],readVoucherRecord:async()=>({id:'old',title:'舊核銷',revision:1,sheets:[{budget:'專案',project:'甲',number:'A',amount:'100',purpose:'test'}],checklist:sop.newChecklist()}),saveVoucherRecord:async(s,r)=>{saved=r;return {id:'new',revision:1};},saveVoucherProjects:async()=>{},saveVoucherSop:async()=>{},voucherTemplate:''};
  const source=fs.readFileSync(require('node:path').join(__dirname,'../voucher.js'),'utf8').replace(/^import .*;$/gm,'');
  vm.runInNewContext(source,ctx);
  await new Promise(r=>setImmediate(r));
@@ -30,6 +31,19 @@ test('first page is checklist; controls update progress and save without touchin
  assert.equal(saved.title,'野FUN行動');assert.equal(saved.checklist[0].status,'complete');assert.equal(saved.checklist[10].status,'notRequired');assert.equal(saved.sheets.length,1);assert.equal(saved.approval.activity,'野FUN行動');assert.equal(saved.approval.date,'115/11/11');assert.equal(saved.approval.funding,'甲');
  get('voucherChecklistRows').children[1].querySelector('button').onclick();assert.equal(get('voucherReportPane').classList.contains('hidden'),false);assert.deepEqual(get('report-person').children.map(c=>c.value),['','甲老師','乙老師']);get('voucherReportForm').listeners.change({target:{name:'person',value:'乙老師'}});get('voucherReportForm').listeners.input({target:{name:'activity',value:'活動報告'}});await get('voucherSave').onclick();assert.equal(saved.report.activity,'活動報告');assert.equal(saved.report.person,'乙老師');
  assert.equal(get('voucherChecklistRows').children[2].querySelector('button'),undefined);get('voucherChecklistRows').children[3].querySelector('button').onclick();assert.equal(get('voucherPhotosPane').classList.contains('hidden'),false);get('voucherPhotosForm').listeners.input({target:{name:'activity',value:'活動照片測試'}});get('voucherPhotoCaption0').oninput({target:{value:'剪影說明測試'}});await get('voucherSave').onclick();assert.equal(saved.photos.items.length,4);assert.equal(saved.photos.items[0].caption,'剪影說明測試');
+ assert.equal(get('voucherChecklistRows').children[4].querySelector('button'),undefined);
+ get('voucherChecklistRows').children[5].querySelector('button').onclick();
+ assert.equal(get('voucherSettlementPane').classList.contains('hidden'),false);
+ assert.deepEqual(get('settlement-funding').children.map(c=>c.value),['','甲','乙']);
+ assert.equal(get('settlement-activity').value,'活動報告');
+ const inputs=get('voucherSettlementRows').children[0].querySelectorAll('input,textarea');
+ for(const [index,value] of [[0,'餐費'],[2,'16,800'],[3,'24,188'],[4,'16,800']]){inputs[index].value=value;inputs[index].oninput({target:{value}});}
+ assert.equal(get('voucherSettlementBudget').textContent,'16,800');assert.equal(get('voucherSettlementActual').textContent,'24,188');assert.equal(get('voucherSettlementReimbursed').textContent,'16,800');
+ get('voucherSettlementAdd').onclick();const inputs2=get('voucherSettlementRows').children[1].querySelectorAll('input,textarea');
+ for(const [index,value] of [[0,'車費'],[2,'36225'],[3,'36225'],[4,'36225']]){inputs2[index].value=value;inputs2[index].oninput({target:{value}});}
+ assert.equal(get('voucherSettlementBudget').textContent,'53,025');
+ await get('voucherSave').onclick();assert.equal(saved.settlement.rows.length,2);assert.equal(saved.settlement.rows[0].budget,'16,800');
+ get('voucherSettlementRows').children[1].querySelectorAll('button')[2].onclick();assert.equal(get('voucherSettlementBudget').textContent,'16,800');
  get('voucherChecklistRows').children[6].querySelector('button').onclick();assert.equal(get('voucherSheetsPane').classList.contains('hidden'),false);
  get('voucherChecklistTab').onclick();assert.equal(get('voucherChecklistProgressText').textContent,'2 / 11');
 });

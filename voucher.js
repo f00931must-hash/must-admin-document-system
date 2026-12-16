@@ -1,3 +1,4 @@
+import {settlementFields,settlementRowFields,settlementMoneyFields,blankSettlement,blankSettlementRow,normalizeSettlement,effectiveSettlement,settlementAmount,settlementTotals,settlementSummary,formatSettlementMoney} from './settlement-core.mjs?v=1';
 import {photoFields,blankPhotos,normalizePhotos,preparePhoto} from './photo-core.mjs?v=1';
 import {reportTemplate} from './report-template.js?v=1';
 import {reportFields,blankReport} from './report-core.mjs?v=3';
@@ -5,9 +6,9 @@ import {approvalTemplate} from './approval-template.js?v=2';
 import {approvalFields,blankApproval,displayRocDate,approvalFundingOptions} from './approval-core.mjs?v=2';
 import {blankVoucher,copyVoucher,amountCells,renderVoucherXml} from './voucher-core.mjs?v=3';
 import {voucherTemplate} from './voucher-template.js?v=3';
-import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop} from './voucher-storage.js?v=6';
+import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop} from './voucher-storage.js?v=7';
 import {defaultSop,getSop,validTemplate,newChecklist,caseChecklist,checklistCounts,updateStatus} from './voucher-checklist.mjs?v=1';
-import {downloadableWordItems,createReimbursementWord,createApprovalWord,createReportWord,createPhotosWord,reimbursementFilename} from './voucher-word.mjs?v=7';
+import {downloadableWordItems,createReimbursementWord,createApprovalWord,createReportWord,createPhotosWord,createSettlementWord,reimbursementFilename} from './voucher-word.mjs?v=8';
 const $=id=>document.getElementById(id);
 const root=$('voucher');
 if(root){
@@ -19,6 +20,8 @@ if(root){
  let report=blankReport();
  const photosForm=$('voucherPhotosForm'),photosInput=k=>photosForm.elements.namedItem(k);
  let photos=blankPhotos();
+ const settlementForm=$('voucherSettlementForm'),settlementInput=k=>settlementForm.elements.namedItem(k);
+ let settlement=blankSettlement();
  const fields=['budget','project','number','amount','purpose'];
  const input=k=>editor.elements.namedItem(k);
  let session=null,account='',projects=[],records=[],sheets=[blankVoucher()],active=0,id='',revision=0,dirty=false,busy=false,editing=false,generation=0,settingsLoaded=false,settingsBusy=false;
@@ -31,12 +34,14 @@ if(root){
  function controls(){
   const can=authorized();
   $('voucherNew').disabled=!can||busy;$('voucherRefresh').disabled=!can||busy;
-  for(const key of ['voucherSave','voucherDownload','voucherAdd','voucherBack','voucherDownloadCase','voucherApprovalDownload','voucherReportDownload','voucherPhotosDownload'])$(key).disabled=!can||busy||!editing;
+  for(const key of ['voucherSave','voucherDownload','voucherAdd','voucherBack','voucherDownloadCase','voucherApprovalDownload','voucherReportDownload','voucherPhotosDownload','voucherSettlementDownload','voucherSettlementAdd'])$(key).disabled=!can||busy||!editing;
   $('voucherRemove').disabled=!can||busy||active===0;
   $('voucherTitle').disabled=busy;
   for(const k of fields)input(k).disabled=busy;
   for(const k of approvalFields)approvalInput(k).disabled=busy;
   for(const k of reportFields)reportInput(k).disabled=busy;
+  for(const k of settlementFields.filter(k=>k!=='sumNote'))settlementInput(k).disabled=busy;
+  $('voucherSettlementNote').disabled=busy;$('voucherSettlementRows').querySelectorAll('input,textarea,button').forEach(el=>el.disabled=busy);
   for(const k of photoFields)photosInput(k).disabled=busy;
   for(let i=0;i<4;i++){for(const key of ['Upload','Caption'])$('voucherPhoto'+key+i).disabled=!can||busy||!editing;$('voucherPhotoRemove'+i).disabled=!can||busy||!editing||!photos.items[i].data;}
   tabs.querySelectorAll('button').forEach(b=>b.disabled=busy);
@@ -48,9 +53,10 @@ if(root){
   $('voucherSopAdd').disabled=!can||settingsBusy||!session?.isAdmin;
   $('voucherSopRows').querySelectorAll('input,button').forEach(el=>el.disabled=settingsBusy);
   $('voucherChecklistRows').querySelectorAll('input,button').forEach(el=>el.disabled=!can||busy);
-  $('voucherChecklistTab').disabled=!can||busy;$('voucherSheetsTab').disabled=!can||busy;$('voucherApprovalTab').disabled=!can||busy;$('voucherReportTab').disabled=!can||busy;$('voucherPhotosTab').disabled=!can||busy;
-  toggle($('voucherChecklistPane'),casePage==='checklist');toggle($('voucherSheetsPane'),casePage==='sheets');toggle($('voucherApprovalPane'),casePage==='approval');toggle($('voucherReportPane'),casePage==='report');toggle($('voucherPhotosPane'),casePage==='photos');
+  $('voucherChecklistTab').disabled=!can||busy;$('voucherSheetsTab').disabled=!can||busy;$('voucherApprovalTab').disabled=!can||busy;$('voucherReportTab').disabled=!can||busy;$('voucherPhotosTab').disabled=!can||busy;$('voucherSettlementTab').disabled=!can||busy;
+  toggle($('voucherChecklistPane'),casePage==='checklist');toggle($('voucherSheetsPane'),casePage==='sheets');toggle($('voucherApprovalPane'),casePage==='approval');toggle($('voucherReportPane'),casePage==='report');toggle($('voucherPhotosPane'),casePage==='photos');toggle($('voucherSettlementPane'),casePage==='settlement');
   $('voucherChecklistTab').className=casePage==='checklist'?'primary':'secondary';
+  $('voucherSettlementTab').className=casePage==='settlement'?'primary':'secondary';$('voucherSettlementTab').setAttribute('aria-current',casePage==='settlement'?'page':'false');
   $('voucherPhotosTab').className=casePage==='photos'?'primary':'secondary';$('voucherPhotosTab').setAttribute('aria-current',casePage==='photos'?'page':'false');
   $('voucherReportTab').className=casePage==='report'?'primary':'secondary';$('voucherReportTab').setAttribute('aria-current',casePage==='report'?'page':'false');
   $('voucherApprovalTab').className=casePage==='approval'?'primary':'secondary';$('voucherApprovalTab').setAttribute('aria-current',casePage==='approval'?'page':'false');
@@ -60,7 +66,7 @@ if(root){
   toggle($('voucherEditorPane'),editing);toggle($('voucherListPane'),!editing);
   recordStatus();
  }
- function clearEditor(){approval=blankApproval();report=blankReport();photos=blankPhotos();sheets=[blankVoucher()];checklist=newChecklist(sop);casePage='checklist';active=0;id='';revision=0;dirty=false;editing=false;$('voucherTitle').value='';renderChecklist();render();}
+ function clearEditor(){approval=blankApproval();report=blankReport();photos=blankPhotos();settlement=blankSettlement();sheets=[blankVoucher()];checklist=newChecklist(sop);casePage='checklist';active=0;id='';revision=0;dirty=false;editing=false;$('voucherTitle').value='';renderChecklist();render();}
  function updateOptions(){
   const v=sheets[active].project;
   projectSelect.replaceChildren(new Option('請選擇計畫名稱',''));
@@ -72,6 +78,10 @@ if(root){
   for(const f of fundingOptions)fundingSelect.add(new Option(f,f));
   if(selected&&!fundingOptions.includes(selected))fundingSelect.add(new Option(selected+'（原設定）',selected));
   fundingSelect.value=selected;
+  const ss=settlementInput('funding'),sf=effectiveSettlement(settlement,report,approval).funding;
+  ss.replaceChildren(new Option('請選擇經費來源',''));
+  for(const f of fundingOptions)ss.add(new Option(f,f));
+  if(sf&&!fundingOptions.includes(sf))ss.add(new Option(sf+'（原設定）',sf));ss.value=sf;
   const personSelect=reportInput('person'),personNames=session?.personNames||[],selectedPerson=report.person||'';
   personSelect.replaceChildren(new Option(personNames.length?'請選擇承辦人':'尚未設定承辦人姓名',''));
   for(const name of personNames)personSelect.add(new Option(name,name));
@@ -93,8 +103,39 @@ if(root){
    $('voucherPhotoCaption'+i).value=v.caption||'';$('voucherPhotoUpload'+i).value='';
   }
  }
+ function showSettlementTotals(){
+  const t=settlementTotals(settlement.rows);
+  for(const [key,id] of [['budget','Budget'],['actual','Actual'],['reimbursed','Reimbursed']])$('voucherSettlement'+id).textContent=t.invalid?'—':formatSettlementMoney(t[key]);
+  $('voucherSettlementSummary').textContent=settlementSummary(t);
+  $('voucherSettlementWarning').textContent=t.invalid?'金額請填寫非負整數（最多9位）。':t.own<0?'核銷合計高於實支合計，請確認金額。':'';
+ }
+ function renderSettlement(){
+  const effective=effectiveSettlement(settlement,report,approval);
+  for(const k of settlementFields.filter(k=>k!=='sumNote'&&k!=='funding'))settlementInput(k).value=['startDate','endDate'].includes(k)?displayRocDate(effective[k]):effective[k];
+  $('voucherSettlementNote').value=settlement.sumNote;
+  const list=$('voucherSettlementRows');list.replaceChildren();
+  settlement.rows.forEach((r,i)=>{
+   const tr=document.createElement('tr'),num=document.createElement('td');num.textContent=String(i+1);tr.append(num);
+   for(const k of settlementRowFields){
+    const td=document.createElement('td'),isMoney=settlementMoneyFields.includes(k),el=document.createElement(['description','note'].includes(k)?'textarea':'input');
+    el.value=r[k];el.maxLength=isMoney?11:2000;el.setAttribute('aria-label','第 '+(i+1)+' 筆 '+({name:'項目',description:'說明',budget:'預算金額',actual:'實支金額',reimbursed:'核銷金額',note:'備註'}[k]));
+    if(isMoney){el.inputMode='numeric';el.className='settlement-amount';el.setCustomValidity(settlementAmount(el.value)===null?'請輸入非負整數':'');}
+    el.oninput=()=>{if(!authorized()||busy||!editing)return;r[k]=el.value;if(isMoney){el.setCustomValidity(settlementAmount(el.value)===null?'請輸入非負整數':'');showSettlementTotals();}changed();};
+    if(isMoney)el.onblur=()=>{if(!authorized()||busy||!editing||!el.value.trim())return;const a=settlementAmount(el.value);if(a!==null){r[k]=String(a);el.value=formatSettlementMoney(a);changed();showSettlementTotals();}};
+    td.append(el);tr.append(td);
+   }
+   const ops=document.createElement('td');
+   for(const [label,op] of [['↑',-1],['↓',1],['刪除',0]]){
+    const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;
+    b.setAttribute('aria-label','第 '+(i+1)+' 筆 '+(op===-1?'上移':op===1?'下移':'刪除'));
+    b.onclick=()=>{if(!authorized()||busy||!editing)return;if(op===0){if(!confirm('確定刪除第 '+(i+1)+' 筆明細？'))return;settlement.rows.splice(i,1);if(!settlement.rows.length)settlement.rows.push(blankSettlementRow());}else{const j=i+op;if(j<0||j>=settlement.rows.length)return;[settlement.rows[i],settlement.rows[j]]=[settlement.rows[j],settlement.rows[i]];}changed();renderSettlement();controls();};ops.append(b);
+   }
+   tr.append(ops);list.append(tr);
+  });
+  showSettlementTotals();
+ }
  function render(){
-  updateOptions();renderPhotos();
+  updateOptions();renderPhotos();renderSettlement();
   for(const name of reportFields)reportInput(name).value=['startDate','endDate'].includes(name)?displayRocDate(report[name]):report[name]??'';
   for(const name of approvalFields)approvalInput(name).value=['date','endDate'].includes(name)?displayRocDate(approval[name]):approval[name]??'';
   for(const name of fields)input(name).value=sheets[active][name]??'';
@@ -105,8 +146,9 @@ if(root){
   $('voucherCount').textContent='共 '+sheets.length+' 張';
   updateAmount();controls();
  }
- function setCasePage(page){if(!authorized()||busy||!editing)return;casePage=page;controls();}
+ function setCasePage(page){if(!authorized()||busy||!editing)return;casePage=page;if(page==='settlement'){updateOptions();renderSettlement();}controls();}
  $('voucherChecklistTab').onclick=()=>setCasePage('checklist');
+ $('voucherSettlementTab').onclick=()=>setCasePage('settlement');
  $('voucherPhotosTab').onclick=()=>setCasePage('photos');
  $('voucherReportTab').onclick=()=>setCasePage('report');
  $('voucherApprovalTab').onclick=()=>setCasePage('approval');
@@ -127,6 +169,7 @@ if(root){
     radio.onchange=()=>{if(!authorized()||busy||!editing)return;checklist=updateStatus(checklist,item.id,value);changed();renderChecklist();controls();};cell.append(radio);row.append(cell);
    }
    const actions=document.createElement('div');actions.className='voucher-check-actions';actions.setAttribute('role','cell');
+   if(item.id==='settlement'){const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='製作';b.setAttribute('aria-label','製作經費結算表');b.onclick=()=>setCasePage('settlement');actions.append(b);}
    if(item.id==='photos'){const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='製作';b.setAttribute('aria-label','製作活動照片');b.onclick=()=>setCasePage('photos');actions.append(b);}
    if(item.id==='report'){const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='製作';b.setAttribute('aria-label','製作成果報告書');b.onclick=()=>setCasePage('report');actions.append(b);}
    if(item.id==='approval'){const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='製作';b.setAttribute('aria-label','製作核銷簽呈紙');b.onclick=()=>setCasePage('approval');actions.append(b);}
@@ -200,12 +243,17 @@ if(root){
  async function openRecord(recordId){
   if(!authorized()||busy||!canDiscard())return;const token=generation;busy=true;controls();message('讀取核銷內容中…');
   try{const r=await readVoucherRecord(session,recordId);if(token!==generation)return;
-   id=r.id;revision=r.revision||0;approval={...blankApproval(),...(r.approval||{})};report={...blankReport(),...(r.report||{})};photos=normalizePhotos(r.photos);checklist=caseChecklist(r.checklist,defaultSop);casePage='checklist';renderChecklist();sheets=Array.isArray(r.sheets)&&r.sheets.length?r.sheets.map(v=>({...blankVoucher(),...v})): [blankVoucher()];active=0;editing=true;dirty=false;$('voucherTitle').value=r.title||'';render();message();
+   id=r.id;revision=r.revision||0;approval={...blankApproval(),...(r.approval||{})};report={...blankReport(),...(r.report||{})};photos=normalizePhotos(r.photos);settlement=normalizeSettlement(r.settlement);checklist=caseChecklist(r.checklist,defaultSop);casePage='checklist';renderChecklist();sheets=Array.isArray(r.sheets)&&r.sheets.length?r.sheets.map(v=>({...blankVoucher(),...v})): [blankVoucher()];active=0;editing=true;dirty=false;$('voucherTitle').value=r.title||'';render();message();
   }catch(e){if(token===generation)message('無法開啟：'+e.message,true);}
   finally{if(token===generation){busy=false;controls();}}
  }
  $('voucherBack').onclick=()=>{if(!authorized()||busy||!canDiscard())return;clearEditor();message();refresh();};
  $('voucherRefresh').onclick=refresh;$('voucherSearch').oninput=renderList;$('voucherTitle').oninput=changed;
+ settlementForm.addEventListener('submit',e=>e.preventDefault());
+ const changeSettlement=e=>{if(!authorized()||busy||!editing||!settlementFields.includes(e.target.name))return;settlement[e.target.name]=e.target.value;changed();};
+ settlementForm.addEventListener('input',changeSettlement);settlementForm.addEventListener('change',e=>{if(['startDate','endDate'].includes(e.target.name))e.target.value=displayRocDate(e.target.value);changeSettlement(e);});
+ $('voucherSettlementNote').oninput=e=>{if(!authorized()||busy||!editing)return;settlement.sumNote=e.target.value;changed();};
+ $('voucherSettlementAdd').onclick=()=>{if(!authorized()||busy||!editing)return;if(settlement.rows.length>=100){message('最多100筆經費明細。',true);return;}settlement.rows.push(blankSettlementRow());changed();renderSettlement();controls();};
  photosForm.addEventListener('submit',e=>e.preventDefault());
  const changePhotos=e=>{if(!authorized()||busy||!editing||!photoFields.includes(e.target.name))return;photos[e.target.name]=e.target.value;changed();};
  photosForm.addEventListener('input',changePhotos);photosForm.addEventListener('change',changePhotos);
@@ -238,7 +286,7 @@ if(root){
   // Saving an unfinished draft is allowed. Export validates all vouchers independently.
   const token=generation;busy=true;controls();message('儲存本筆核銷中…');
   try{
-   const result=await saveVoucherRecord(session,{id,revision,title,sheets:sheets.map(s=>({...s})),checklist:checklist.map(r=>({...r})),approval:{...approval},report:{...report},photos:normalizePhotos(photos)});
+   const result=await saveVoucherRecord(session,{id,revision,title,sheets:sheets.map(s=>({...s})),checklist:checklist.map(r=>({...r})),approval:{...approval},report:{...report},photos:normalizePhotos(photos),settlement:normalizeSettlement(settlement)});
    if(token!==generation)return false;id=result.id;revision=result.revision;dirty=false;message('本筆核銷已儲存。');return true;
   }catch(e){if(token===generation)message('儲存失敗：'+e.message,true);return false;}
   finally{if(token===generation){busy=false;controls();}}
@@ -259,9 +307,15 @@ if(root){
   if(!downloadableWordItems(checklist).length){message('目前沒有已完成且可由系統下載 Word 的文件。');return;}
   try{
    if(typeof window.PizZip!=='function'||typeof window.saveAs!=='function')throw new Error('Word 元件尚未載入，請稍後再試。');
-   const blob=createReimbursementWord(window.PizZip,voucherTemplate,checklist,sheets,approvalTemplate,approval,reportTemplate,report,photos);
+   const blob=createReimbursementWord(window.PizZip,voucherTemplate,checklist,sheets,approvalTemplate,approval,reportTemplate,report,photos,settlement);
    window.saveAs(blob,reimbursementFilename($('voucherTitle').value));
    message('已產生本筆核銷的完整 Word 文件。');
+  }catch(e){message(e.message||'無法產生 Word 檔案。',true);}
+ };
+ $('voucherSettlementDownload').onclick=()=>{
+  if(!authorized()||busy||!editing)return;
+  try{if(typeof window.PizZip!=='function'||typeof window.saveAs!=='function')throw new Error('Word 元件尚未載入，請稍後再試。');
+   window.saveAs(createSettlementWord(window.PizZip,approvalTemplate,settlement,report,approval),'經費結算表.docx');message('已產生經費結算表。');
   }catch(e){message(e.message||'無法產生 Word 檔案。',true);}
  };
  $('voucherPhotosDownload').onclick=()=>{
