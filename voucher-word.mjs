@@ -1,4 +1,4 @@
-import {renderReportXml} from './report-core.mjs?v=1';
+import {renderReportXml} from './report-core.mjs?v=2';
 import {renderApprovalXml} from './approval-core.mjs?v=2';
 import {renderVoucherXml} from './voucher-core.mjs?v=3';
 

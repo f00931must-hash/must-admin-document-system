@@ -14,3 +14,12 @@ test('report is exportable only when marked complete',async()=>{
  assert.deepEqual(downloadableWordItems([{id:'report',status:'notRequired'},{id:'voucher',status:'complete'}]).map(x=>x.id),['voucher']);
  assert.deepEqual(downloadableWordItems([{id:'report',status:'complete'},{id:'approval',status:'complete'}]).map(x=>x.id),['report','approval']);
 });
+test('participants are fixed in new forms and exported Word, regardless of old values',async()=>{
+ const {reportFields,blankReport,reportTokens,renderReportXml}=await import('../report-core.mjs');
+ const expected=['1.資源教室學生及其協助同學','2.資源教室輔導人員'];
+ assert.ok(!reportFields.includes('participants'));assert.equal(blankReport().participants,expected.join('\n'));
+ assert.deepEqual(reportTokens({...data,participants:''}).participants,expected);
+ assert.deepEqual(reportTokens({...data,participants:'舊資料'}).participants,expected);
+ const xml=renderReportXml('<w:p><w:r><w:t>{R_participants}</w:t></w:r></w:p>',data);
+ assert.match(xml,/1\.資源教室學生及其協助同學.*2\.資源教室輔導人員/);
+});
