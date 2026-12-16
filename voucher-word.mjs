@@ -1,9 +1,10 @@
+import {renderReportXml} from './report-core.mjs?v=1';
 import {renderApprovalXml} from './approval-core.mjs?v=2';
 import {renderVoucherXml} from './voucher-core.mjs?v=3';
 
 // Register a document ID only once its native Word generator and combined
 // document integration are complete. Status alone does not make it exportable.
-const wordIds=new Set(['approval','voucher']);
+const wordIds=new Set(['approval','report','voucher']);
 export function downloadableWordItems(checklist){
  return checklist.filter(item=>item.status==='complete'&&wordIds.has(item.id));
 }
@@ -43,24 +44,47 @@ export function createApprovalWord(PizZip,approvalTemplate,approval){
  zip.file('word/document.xml',renderApprovalXml(zip.file('word/document.xml').asText(),approval));
  return zip.generate({type:'blob',mimeType});
 }
-export function createReimbursementWord(PizZip,template,checklist,sheets,approvalTemplate,approval){
+export function createReportWord(PizZip,reportTemplate,report){
+ const zip=new PizZip(reportTemplate,{base64:true});
+ zip.file('word/document.xml',renderReportXml(zip.file('word/document.xml').asText(),report));
+ return zip.generate({type:'blob',mimeType});
+}
+function mergeReportParts(zip,rzip){
+ const baseStyles=zip.file('word/styles.xml').asText(),reportStyles=rzip.file('word/styles.xml').asText();
+ const styles=reportStyles.slice(reportStyles.search(/<w:style(?=[\s>])/),reportStyles.lastIndexOf('</w:styles>')).replace(/\s+w:default="[^"]*"/g,'');
+ zip.file('word/styles.xml',baseStyles.replace('</w:styles>',styles+'</w:styles>'));
+ const baseNum=zip.file('word/numbering.xml').asText(),reportNum=rzip.file('word/numbering.xml').asText();
+ const abstract=reportNum.match(/<w:abstractNum(?=[\s>])[\s\S]*?<\/w:abstractNum>/)?.[0],num=reportNum.match(/<w:num(?=[\s>])[\s\S]*?<\/w:num>/)?.[0];
+ if(!abstract||!num)throw new Error('成果報告書的項目編號版型不完整。');
+ zip.file('word/numbering.xml',baseNum.replace(/<w:num(?=[\s>])/,abstract+'<w:num').replace('</w:numbering>',num+'</w:numbering>'));
+}
+export function createReimbursementWord(PizZip,template,checklist,sheets,approvalTemplate,approval,reportTemplate,report){
  const items=downloadableWordItems(checklist);
  if(!items.length)throw new Error('目前沒有已完成且可由系統下載 Word 的文件。');
- const hasApproval=items.some(i=>i.id==='approval'),hasVoucher=items.some(i=>i.id==='voucher');
- if(!hasApproval){
-  validateVoucherSheets(sheets);const zip=new PizZip(template,{base64:true});
+ const hasApproval=items.some(i=>i.id==='approval'),hasVoucher=items.some(i=>i.id==='voucher'),hasReport=items.some(i=>i.id==='report');
+ if(hasVoucher)validateVoucherSheets(sheets);
+ if(items.length===1){
+  if(hasApproval)return createApprovalWord(PizZip,approvalTemplate,approval);
+  if(hasReport)return createReportWord(PizZip,reportTemplate,report);
+  const zip=new PizZip(template,{base64:true});
   zip.file('word/document.xml',renderVoucherXml(zip.file('word/document.xml').asText(),sheets).replace(/<w:pgNumType\b[^>]*\/>/g,''));
   return zip.generate({type:'blob',mimeType});
  }
- if(!hasVoucher)return createApprovalWord(PizZip,approvalTemplate,approval);
- validateVoucherSheets(sheets);
- const zip=new PizZip(approvalTemplate,{base64:true}),vzip=new PizZip(template,{base64:true});
- const a=splitDocument(renderApprovalXml(zip.file('word/document.xml').asText(),approval));
- const v=splitDocument(renderVoucherXml(vzip.file('word/document.xml').asText(),sheets));
- v.body=v.body.replace(/<w:pStyle w:val="Normal"\/>/g,'<w:pStyle w:val="ReimbursementVoucherNormal"/>').replace(/<wp:docPr id="(\d+)"/g,(_,id)=>'<wp:docPr id="'+(Number(id)+10000)+'"');
- v.section=voucherSectionForMerge(v.section);
- const docs=items.map(i=>i.id==='approval'?a:v);
- const merged=a.prefix+docs.map((d,i)=>i===docs.length-1?d.body+d.section:terminateSection(d.body,d.section)).join('')+a.suffix;
+ const zip=new PizZip(approvalTemplate,{base64:true});
+ const baseXml=zip.file('word/document.xml').asText(),base=splitDocument(baseXml),docsById={};
+ if(hasApproval)docsById.approval=splitDocument(renderApprovalXml(baseXml,approval));
+ if(hasReport){
+  const rzip=new PizZip(reportTemplate,{base64:true});
+  const r=splitDocument(renderReportXml(rzip.file('word/document.xml').asText(),report));r.section=voucherSectionForMerge(r.section).replace(/w:header="[^"]*"/,'w:header="0"').replace(/w:footer="[^"]*"/,'w:footer="0"');
+  mergeReportParts(zip,rzip);docsById.report=r;
+ }
+ if(hasVoucher){
+  const vzip=new PizZip(template,{base64:true}),v=splitDocument(renderVoucherXml(vzip.file('word/document.xml').asText(),sheets));
+  v.body=v.body.replace(/<w:pStyle w:val="Normal"\/>/g,'<w:pStyle w:val="ReimbursementVoucherNormal"/>').replace(/<wp:docPr id="(\d+)"/g,(_,id)=>'<wp:docPr id="'+(Number(id)+10000)+'"');
+  v.section=voucherSectionForMerge(v.section);docsById.voucher=v;
+ }
+ const docs=items.map(i=>docsById[i.id]);
+ const merged=base.prefix+docs.map((d,i)=>i===docs.length-1?d.body+d.section:terminateSection(d.body,d.section)).join('')+base.suffix;
  zip.file('word/document.xml',merged);
  return zip.generate({type:'blob',mimeType});
 }

@@ -10,7 +10,7 @@
 <div id="voucherListPane" class="editor-card"><div class="voucher-list-head"><h2>我的核銷案件</h2><button id="voucherRefresh" class="secondary" type="button">重新整理</button></div><label>搜尋核銷名稱、憑證編號、計畫名稱<input id="voucherSearch" placeholder="輸入關鍵字"></label><div id="voucherList"></div></div>
 <div id="voucherEditorPane" class="hidden">
 <div class="editor-card voucher-record-head"><div class="voucher-tools"><button id="voucherBack" type="button" class="secondary">← 返回核銷清單</button><button id="voucherSave" type="button" class="primary">儲存本筆核銷</button></div><label>核銷名稱<input id="voucherTitle" maxlength="120" placeholder="例如：活動材料採購"></label><p id="voucherRecordStatus" class="voucher-hint"></p></div>
-<nav class="voucher-case-tabs" aria-label="核銷文件頁面"><button id="voucherChecklistTab" type="button" class="primary" aria-current="page">檢核表</button><button id="voucherApprovalTab" type="button" class="secondary">核銷簽呈紙</button><button id="voucherSheetsTab" type="button" class="secondary">黏貼憑證</button></nav>
+<nav class="voucher-case-tabs" aria-label="核銷文件頁面"><button id="voucherChecklistTab" type="button" class="primary" aria-current="page">檢核表</button><button id="voucherApprovalTab" type="button" class="secondary">核銷簽呈紙</button><button id="voucherReportTab" type="button" class="secondary">成果報告書</button><button id="voucherSheetsTab" type="button" class="secondary">黏貼憑證</button></nav>
 <div id="voucherChecklistPane" class="editor-card voucher-checklist">
 <div class="voucher-checklist-head"><div><h2>核銷文件檢核表</h2><p id="voucherChecklistCounts" class="voucher-hint" aria-live="polite"></p></div><div class="voucher-tools"><strong id="voucherChecklistProgressText"></strong><button id="voucherDownloadCase" type="button" class="primary">一鍵下載 Word</button></div></div><p class="voucher-hint">僅下載已完成且由系統製作的文件，依檢核順序合併成一份 Word。</p>
 <progress id="voucherChecklistProgress" value="0" max="11" aria-label="核銷檢核進度"></progress>
@@ -23,6 +23,21 @@
 <label>經費總額<input name="amount" inputmode="numeric" maxlength="10" placeholder="例如：143889"></label>
 <label class="voucher-wide">經費來源<select name="funding"><option value="">請選擇經費來源</option></select></label>
 <label>會辦單位編號<input name="number" maxlength="40" placeholder="例如：G20261207069"></label>
+</form></div>
+<div id="voucherReportPane" class="hidden editor-card"><div class="voucher-tools"><h2>成果報告書</h2><button id="voucherReportDownload" class="primary" type="button">下載 Word</button></div><form id="voucherReportForm" class="voucher-grid">
+<label>年度（民國）<input name="year" inputmode="numeric" maxlength="3" placeholder="例如：115"></label>
+<label>活動名稱<input name="activity" maxlength="120"></label>
+<label>活動開始日期（民國）<input name="startDate" maxlength="12" placeholder="115/11/07"></label>
+<label>活動結束日期（民國，單日可留空）<input name="endDate" maxlength="12" placeholder="115/11/08"></label>
+<label>承辦單位<textarea name="unit" rows="2" maxlength="150"></textarea></label>
+<label>承辦人<input name="person" maxlength="50"></label>
+<label>活動地點<input name="location" maxlength="150"></label>
+<label>人數（人次）<input name="count" inputmode="numeric" maxlength="6"></label>
+<label class="voucher-wide">參加對象<textarea name="participants" rows="3" maxlength="3000" placeholder="每行輸入一項"></textarea></label>
+<label class="voucher-wide">活動目的<textarea name="purpose" rows="5" maxlength="10000" placeholder="每行一項，Word 自動編號"></textarea></label>
+<label class="voucher-wide">活動過程<textarea name="process" rows="8" maxlength="20000" placeholder="可分日及列點，保留換行"></textarea></label>
+<label class="voucher-wide">活動檢討<textarea name="review" rows="5" maxlength="10000"></textarea></label>
+<label class="voucher-wide">活動成效<textarea name="outcome" rows="5" maxlength="10000"></textarea></label>
 </form></div>
 <div id="voucherSheetsPane" class="hidden">
 <div class="voucher-tools"><span id="voucherCount"></span><button id="voucherDownload" class="primary" type="button">下載全部 Word</button><button id="voucherAdd" class="primary" type="button">＋ 新增一張</button><button type="button" id="voucherRemove" class="secondary">移除本張</button></div>
@@ -253,6 +268,6 @@
 <div class="actions"><button type="button" id="regenerateTeacherSummaryBtn" class="secondary">重新 AI 產生</button><button type="button" id="downloadTeacherSummaryBtn" class="primary">下載任課老師版 Word</button><button type="button" id="newbornBackToTopBtn" class="secondary">↑ 回到最上面</button></div>
 </section>
 <div class="actions sticky-actions"><button type="submit" class="primary">儲存草稿</button><button type="button" id="downloadBtn" class="secondary">下載 ISP 總表 Word</button><button type="button" id="generateTeacherSummaryBtn" class="secondary">產生任課老師 ISP 摘要</button></div>
-</form></section></main></div><script type="module" src="app.js?v=20261216-voucher9"></script><script defer src="admin-design.js?v=20261216-sidebar-expanded"></script></body></html>
+</form></section></main></div><script type="module" src="app.js?v=20261216-voucher10"></script><script defer src="admin-design.js?v=20261216-sidebar-expanded"></script></body></html>
 
 
