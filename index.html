@@ -8,7 +8,7 @@
 <details id="voucherSettings" class="voucher-settings hidden"><summary>計畫名稱設定（管理員）</summary><label>每行輸入一個計畫名稱<textarea id="voucherProjects" rows="4" placeholder="輸入計畫名稱"></textarea></label><button id="voucherSaveProjects" class="secondary" type="button">儲存設定</button><p class="voucher-hint">管理員統一設定，所有已授權老師與小幫手可選用。</p></details>
 <div id="voucherListPane" class="editor-card"><div class="voucher-list-head"><h2>我的核銷黏貼憑證</h2><button id="voucherRefresh" class="secondary" type="button">重新整理</button></div><label>搜尋核銷名稱、憑證編號、計畫名稱<input id="voucherSearch" placeholder="輸入關鍵字"></label><div id="voucherList"></div></div>
 <div id="voucherEditorPane" class="hidden">
-<div class="editor-card voucher-record-head"><div class="voucher-tools"><button id="voucherBack" type="button" class="secondary">← 返回核銷清單</button><button id="voucherSave" type="button" class="primary">儲存本筆核銷</button><button id="voucherDownload" class="secondary" type="button" disabled title="等待財務正式公版確認">Word 匯出暫停</button></div><label>核銷名稱<input id="voucherTitle" maxlength="120" placeholder="例如：活動材料採購"></label><p id="voucherRecordStatus" class="voucher-hint"></p><p class="voucher-hint">Word 公版待確認，暫停匯出；仍可新增及儲存核銷資料。</p></div>
+<div class="editor-card voucher-record-head"><div class="voucher-tools"><button id="voucherBack" type="button" class="secondary">← 返回核銷清單</button><button id="voucherSave" type="button" class="primary">儲存本筆核銷</button><button id="voucherDownload" class="primary" type="button">下載全部 Word</button></div><label>核銷名稱<input id="voucherTitle" maxlength="120" placeholder="例如：活動材料採購"></label><p id="voucherRecordStatus" class="voucher-hint"></p></div>
 <div class="voucher-tools"><span id="voucherCount"></span><button id="voucherAdd" class="primary" type="button">＋ 新增一張</button><button type="button" id="voucherRemove" class="secondary">移除本張</button></div>
 <div id="voucherTabs" class="voucher-tabs" aria-label="憑證頁次"></div>
 <div class="editor-card"><form id="voucherForm" class="voucher-grid">
@@ -18,11 +18,11 @@
 <label>金額（請填寫阿拉伯數字）<input name="amount" id="voucherAmount" inputmode="numeric" pattern="[0-9]{1,8}" maxlength="8" placeholder="例如 1250"></label>
 <div class="voucher-wide"><table class="voucher-money" aria-label="金額位數預覽"><thead><tr><th>億</th><th>千</th><th>佰</th><th>十</th><th>萬</th><th>千</th><th>佰</th><th>十</th><th>元</th></tr></thead><tbody><tr id="voucherDigitValues"></tr></tbody></table></div>
 <label class="voucher-wide">用途說明<textarea name="purpose" rows="2" maxlength="150"></textarea></label>
-<label>會計科目<input name="account" maxlength="80"></label>
-<label>付款對象<input name="payee" maxlength="80"></label>
-<label class="voucher-wide">內容及摘要<textarea name="summary" rows="2" maxlength="250"></textarea></label>
-<label>沖銷／付款<select name="payment"><option value="">請選擇</option><option>核銷(待付款)</option><option>管理費沖轉</option><option>借支核銷(漢龍簽)</option></select></label>
-<label>金額（自動帶入）<input id="voucherTotal" readonly tabindex="-1"></label>
+
+
+
+
+
 </form></div></div>
 <p id="voucherStatus" class="voucher-status" role="status" aria-live="polite"></p>
 </section>
@@ -237,5 +237,5 @@
 <div class="actions"><button type="button" id="regenerateTeacherSummaryBtn" class="secondary">重新 AI 產生</button><button type="button" id="downloadTeacherSummaryBtn" class="primary">下載任課老師版 Word</button><button type="button" id="newbornBackToTopBtn" class="secondary">↑ 回到最上面</button></div>
 </section>
 <div class="actions sticky-actions"><button type="submit" class="primary">儲存草稿</button><button type="button" id="downloadBtn" class="secondary">下載 ISP 總表 Word</button><button type="button" id="generateTeacherSummaryBtn" class="secondary">產生任課老師 ISP 摘要</button></div>
-</form></section></main></div><script type="module" src="app.js?v=20261216-voucher2"></script><script defer src="admin-design.js?v=20261216-voucher"></script></body></html>
+</form></section></main></div><script type="module" src="app.js?v=20261216-voucher3"></script><script defer src="admin-design.js?v=20261216-voucher"></script></body></html>
 

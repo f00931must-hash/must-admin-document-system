@@ -1,11 +1,12 @@
-import {blankVoucher,copyVoucher,amountCells,displayedAmount} from './voucher-core.mjs?v=2';
+import {blankVoucher,copyVoucher,amountCells,renderVoucherXml} from './voucher-core.mjs?v=3';
+import {voucherTemplate} from './voucher-template.js?v=3';
 import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects} from './voucher-storage.js?v=1';
 const $=id=>document.getElementById(id);
 const root=$('voucher');
 if(root){
  const nav=document.querySelector('.nav[data-view="voucher"]');
  const editor=$('voucherForm'),projectSelect=$('voucherProject'),amountInput=$('voucherAmount'),tabs=$('voucherTabs'),app=$('appView');
- const fields=['budget','project','number','amount','purpose','account','summary','payee','payment'];
+ const fields=['budget','project','number','amount','purpose'];
  const input=k=>editor.elements.namedItem(k);
  let session=null,account='',projects=[],records=[],sheets=[blankVoucher()],active=0,id='',revision=0,dirty=false,busy=false,editing=false,generation=0,settingsLoaded=false,settingsBusy=false;
  const authorized=()=>!app.classList.contains('hidden')&&session&&session.email===account;
@@ -16,7 +17,7 @@ if(root){
  function controls(){
   const can=authorized();
   $('voucherNew').disabled=!can||busy;$('voucherRefresh').disabled=!can||busy;
-  for(const key of ['voucherSave','voucherAdd','voucherBack'])$(key).disabled=!can||busy||!editing;
+  for(const key of ['voucherSave','voucherDownload','voucherAdd','voucherBack'])$(key).disabled=!can||busy||!editing;
   $('voucherRemove').disabled=!can||busy||active===0;
   $('voucherTitle').disabled=busy;
   for(const k of fields)input(k).disabled=busy;
@@ -40,7 +41,6 @@ if(root){
   try{values=amountCells(sheets[active].amount);amountInput.setCustomValidity('');}
   catch(err){values=Array(9).fill('');amountInput.setCustomValidity(err.message);}
   $('voucherDigitValues').replaceChildren(...values.map(value=>{const td=document.createElement('td');td.textContent=value;return td;}));
-  $('voucherTotal').value=amountInput.validity.valid?displayedAmount(sheets[active].amount):'';
  }
  function render(){
   updateOptions();
@@ -54,7 +54,7 @@ if(root){
  }
  function renderList(){
   const search=$('voucherSearch').value.trim().toLowerCase(),list=$('voucherList');
-  const visible=records.filter(r=>[r.title,...(r.sheets||[]).flatMap(s=>[s.number,s.project,s.summary,s.payee])].join(' ').toLowerCase().includes(search));
+  const visible=records.filter(r=>[r.title,...(r.sheets||[]).flatMap(s=>[s.number,s.project,s.purpose])].join(' ').toLowerCase().includes(search));
   list.replaceChildren();
   if(!visible.length){const p=document.createElement('p');p.textContent=search?'找不到符合搜尋的核銷。':'目前尚無核銷黏貼憑證。';list.append(p);return;}
   for(const r of visible){
@@ -122,7 +122,21 @@ if(root){
   catch(e){if(token===generation)message('設定儲存失敗：'+e.message,true);}
   finally{if(token===generation){settingsBusy=false;controls();}}
  };
- // The former Word template is not approved for financial submission. Keep export locked until the official template is supplied.
+ $('voucherDownload').onclick=()=>{
+  if(!authorized()||busy||!editing)return;
+  try{
+   for(let i=0;i<sheets.length;i++){
+    const v=sheets[i],bad=!v.budget?'budget':!v.project?'project':!v.amount||!/^[0-9]{1,8}$/.test(v.amount)?'amount':null;
+    if(bad){active=i;render();input(bad).focus();throw new Error('第 '+(i+1)+' 張：請確認'+({budget:'預算類別',project:'計畫名稱',amount:'金額'}[bad])+'。');}
+   }
+   if(typeof window.PizZip!=='function'||typeof window.saveAs!=='function')throw new Error('Word 元件尚未載入，請稍後再試。');
+   const zip=new window.PizZip(voucherTemplate,{base64:true});
+   const xml=zip.file('word/document.xml').asText();
+   zip.file('word/document.xml',renderVoucherXml(xml,sheets));
+   const blob=zip.generate({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+   window.saveAs(blob,'黏貼憑證_'+sheets.length+'張.docx');message('已產生 '+sheets.length+' 張 Word 憑證。');
+  }catch(e){message(e.message||'無法產生 Word 檔案。',true);}
+ };
  $('openVoucherBtn').onclick=()=>nav.click();
  // The existing router handles navigation. Reload shared options on each visit, retaining unsaved edits.
  async function entered(){
