@@ -1,4 +1,4 @@
-import {approvalTemplate} from './approval-template.js?v=1';
+import {approvalTemplate} from './approval-template.js?v=2';
 import {approvalFields,blankApproval,displayRocDate,approvalFundingOptions} from './approval-core.mjs?v=2';
 import {blankVoucher,copyVoucher,amountCells,renderVoucherXml} from './voucher-core.mjs?v=3';
 import {voucherTemplate} from './voucher-template.js?v=3';

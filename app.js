@@ -25,4 +25,4 @@ await import("./semester-isp-import-newborn-v1.js?v=1.0.0");
 await import("./semester-teacher-summary.js?v=1.3.7");
 await import("./isp-receipt-combined.js?v=0.2.0");
 await import("./teacher-contacts.js?v=1.0.0");
-await import("./voucher.js?v=8");
+await import("./voucher.js?v=9");
