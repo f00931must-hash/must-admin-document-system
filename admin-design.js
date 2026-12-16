@@ -3,7 +3,8 @@
 (()=>{
  const $=id=>document.getElementById(id),app=$('appView');if(!app)return;
  const sidebar=app.querySelector('.sidebar');
- const toggle=document.createElement('button');toggle.type='button';toggle.className='design-rail-toggle';toggle.textContent='☰';toggle.setAttribute('aria-label','展開功能選單');toggle.setAttribute('aria-expanded','false');
+ app.classList.add('rail-expanded');
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='design-rail-toggle';toggle.textContent='☰';toggle.setAttribute('aria-label','收合功能選單');toggle.setAttribute('aria-expanded','true');
  sidebar.querySelector('h2').after(toggle);toggle.onclick=()=>{const expanded=app.classList.toggle('rail-expanded');toggle.setAttribute('aria-expanded',String(expanded));toggle.setAttribute('aria-label',expanded?'收合功能選單':'展開功能選單')};
  const icons={home:'▦',mine:'▤',semesterIsp:'▤',timetable:'▦',grade:'▥',ispReceipt:'▧',teacherContacts:'✉',voucher:'▧'};
  sidebar.querySelectorAll('.nav[data-view]').forEach(button=>{const label=button.dataset.view==='mine'?'ISP':button.dataset.view==='timetable'?'格式優化':button.textContent.replace(/^[^\p{L}\p{N}]+/u,'').trim();button.textContent='';const icon=document.createElement('span');icon.className='design-nav-icon';icon.textContent=icons[button.dataset.view];icon.setAttribute('aria-hidden','true');const text=document.createElement('span');text.className='design-nav-label';text.textContent=label;button.append(icon,text);button.title=label;button.setAttribute('aria-label',label)});
