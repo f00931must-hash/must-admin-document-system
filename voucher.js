@@ -1,4 +1,4 @@
-import {settlementFields,settlementRowFields,settlementMoneyFields,blankSettlement,blankSettlementRow,normalizeSettlement,effectiveSettlement,settlementAmount,settlementTotals,settlementSummary,formatSettlementMoney} from './settlement-core.mjs?v=1';
+import {settlementFields,settlementRowFields,settlementMoneyFields,blankSettlement,blankSettlementRow,normalizeSettlement,effectiveSettlement,settlementAmount,settlementTotals,settlementSummary,formatSettlementMoney} from './settlement-core.mjs?v=2';
 import {photoFields,blankPhotos,normalizePhotos,preparePhoto} from './photo-core.mjs?v=1';
 import {reportTemplate} from './report-template.js?v=1';
 import {reportFields,blankReport} from './report-core.mjs?v=3';
@@ -8,7 +8,7 @@ import {blankVoucher,copyVoucher,amountCells,renderVoucherXml} from './voucher-c
 import {voucherTemplate} from './voucher-template.js?v=3';
 import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop,saveVoucherSettlementItems} from './voucher-storage.js?v=8';
 import {defaultSop,getSop,validTemplate,newChecklist,caseChecklist,checklistCounts,updateStatus} from './voucher-checklist.mjs?v=1';
-import {downloadableWordItems,createReimbursementWord,createApprovalWord,createReportWord,createPhotosWord,createSettlementWord,reimbursementFilename} from './voucher-word.mjs?v=8';
+import {downloadableWordItems,createReimbursementWord,createApprovalWord,createReportWord,createPhotosWord,createSettlementWord,reimbursementFilename} from './voucher-word.mjs?v=9';
 const $=id=>document.getElementById(id);
 const root=$('voucher');
 if(root){

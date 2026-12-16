@@ -34,7 +34,7 @@ export function settlementTotals(rows){
 }
 export function settlementSummary(t){
  if(t.invalid)return '';
- return '補助款：'+formatSettlementMoney(t.reimbursed)+'元\n自籌款：'+formatSettlementMoney(t.own)+'元';
+ return '補助款：'+formatSettlementMoney(t.reimbursed)+'元\n自籌款：'+formatSettlementMoney(t.own)+'元\n（自行吸收）';
 }
 function tokenized(xml,values){
  return xml.replace(/\{S_([a-zA-Z]+)\}/g,(_,k)=>{
@@ -54,7 +54,8 @@ export function settlementDocumentParts(data,report,approval){
  if(!rows.length)throw new Error('經費結算表：請至少新增一筆明細。');
  for(const [i,r] of rows.entries()){if(!r.name.trim()||settlementMoneyFields.some(k=>!r[k].trim()))throw new Error('經費結算表第 '+(i+1)+' 筆：請填寫項目以及三欄金額，沒有支出請填 0。');}
  const totals={budgetTotal:formatSettlementMoney(t.budget),actualTotal:formatSettlementMoney(t.actual),reimbursedTotal:formatSettlementMoney(t.reimbursed)};
- const vals={...s,...totals,dates:start===end?start:start+' 至\n'+end,sumNote:settlementSummary(t)+(s.sumNote.trim()?'\n'+s.sumNote.trim():'')};
+ const extraNote=s.sumNote.split(/\r?\n/).filter(line=>!/^[(（]\s*自行吸收\s*[)）]$/.test(line.trim())).join('\n').trim();
+ const vals={...s,...totals,dates:start===end?start:start+' 至\n'+end,sumNote:settlementSummary(t)+(extraNote?'\n'+extraNote:'')};
  const rowXml=rows.map((r,i)=>tokenized(settlementTemplate.row,{...r,index:i+1,...Object.fromEntries(settlementMoneyFields.map(k=>[k,formatSettlementMoney(settlementAmount(r[k]))]))})).join('');
  return {body:tokenized(settlementTemplate.before,vals)+rowXml+tokenized(settlementTemplate.after,vals),section:settlementTemplate.section};
 }
