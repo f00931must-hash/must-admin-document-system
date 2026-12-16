@@ -4,7 +4,7 @@ import {approvalTemplate} from './approval-template.js?v=2';
 import {approvalFields,blankApproval,displayRocDate,approvalFundingOptions} from './approval-core.mjs?v=2';
 import {blankVoucher,copyVoucher,amountCells,renderVoucherXml} from './voucher-core.mjs?v=3';
 import {voucherTemplate} from './voucher-template.js?v=3';
-import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop} from './voucher-storage.js?v=4';
+import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop} from './voucher-storage.js?v=5';
 import {defaultSop,getSop,validTemplate,newChecklist,caseChecklist,checklistCounts,updateStatus} from './voucher-checklist.mjs?v=1';
 import {downloadableWordItems,createReimbursementWord,createApprovalWord,createReportWord,reimbursementFilename} from './voucher-word.mjs?v=4';
 const $=id=>document.getElementById(id);
@@ -66,6 +66,11 @@ if(root){
   for(const f of fundingOptions)fundingSelect.add(new Option(f,f));
   if(selected&&!fundingOptions.includes(selected))fundingSelect.add(new Option(selected+'（原設定）',selected));
   fundingSelect.value=selected;
+  const personSelect=reportInput('person'),personNames=session?.personNames||[],selectedPerson=report.person||'';
+  personSelect.replaceChildren(new Option(personNames.length?'請選擇承辦人':'尚未設定承辦人姓名',''));
+  for(const name of personNames)personSelect.add(new Option(name,name));
+  if(selectedPerson&&!personNames.includes(selectedPerson))personSelect.add(new Option(selectedPerson+'（原設定）',selectedPerson));
+  personSelect.value=selectedPerson;
  }
  function updateAmount(){
   let values;

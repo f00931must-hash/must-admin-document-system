@@ -16,7 +16,8 @@ export async function getVoucherSession(){
  if(!access){const assistant=await getDoc(doc(db,'administrativeAssistants',email));const a=assistant.data();if(a?.enabled===true&&a.ownerEmail)access={...a,role:'assistant'};}
  const ownerEmail=access?.role==='assistant'?norm(access.ownerEmail):email;
  if(!access||!ownerEmail)throw new Error('沒有行政文書使用權限。');
- const session={email,uid,ownerEmail,isAdmin:base?.enabled===true&&base.role==='admin',projects:Array.isArray(data.voucherProjectNames)?data.voucherProjectNames.filter(p=>typeof p==='string'):[],sop:data.voucherChecklistTemplate||null};
+ const personNames=[...new Set(Object.values(data.users||{}).filter(u=>u?.enabled===true&&['teacher','admin'].includes(u.role)&&typeof u.displayName==='string').map(u=>u.displayName.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
+ const session={email,uid,ownerEmail,personNames,isAdmin:base?.enabled===true&&base.role==='admin',projects:Array.isArray(data.voucherProjectNames)?data.voucherProjectNames.filter(p=>typeof p==='string'):[],sop:data.voucherChecklistTemplate||null};
  check(session);return session;
 }
 export async function readVoucherRecords(session){

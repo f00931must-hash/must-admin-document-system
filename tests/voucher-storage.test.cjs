@@ -16,3 +16,13 @@ test('account changes stop writes',async()=>{const h=harness(),s=await h.api.get
 
 test('checklist persists within the case and not in other documents',async()=>{const h=harness(),s=await h.api.getVoucherSession();const checklist=[{id:'approval',label:'核銷簽呈紙',status:'complete',note:''}];await h.api.saveVoucherRecord(s,{id:'voucher',revision:3,title:'same',sheets:[],checklist});assert.deepEqual(h.writes[0][2].checklist,checklist);assert.equal(h.writes[0][1].key,'voucher');assert.equal(h.writes[0][2].type,undefined);});
 test('SOP settings admin only and update does not touch permission map',async()=>{const teacher=harness(),s=await teacher.api.getVoucherSession();await assert.rejects(teacher.api.saveVoucherSop(s,[]));assert.equal(teacher.writes.length,0);const admin=harness('admin'),a=await admin.api.getVoucherSession();const template=[{id:'approval',label:'核銷簽呈紙'}];await admin.api.saveVoucherSop(a,template);assert.equal(JSON.stringify(admin.writes[0][2]),JSON.stringify({voucherChecklistTemplate:template}));});
+test('report staff choices use enabled teachers and admin display names only',async()=>{
+ const h=harness();Object.assign(h.state.settings.users,{
+  'me@example.com':{enabled:true,role:'teacher',displayName:'甲老師'},
+  'admin@example.com':{enabled:true,role:'admin',displayName:'乙老師'},
+  'assistant@example.com':{enabled:true,role:'assistant',displayName:'小幫手'},
+  'inactive@example.com':{enabled:false,role:'teacher',displayName:'停用老師'},
+  'blank@example.com':{enabled:true,role:'teacher'}
+ });
+ const s=await h.api.getVoucherSession();assert.deepEqual(Array.from(s.personNames).sort(),['甲老師','乙老師'].sort());assert.equal(h.writes.length,0);
+});
