@@ -55,12 +55,13 @@ test('first page is checklist; controls update progress and save without touchin
  await get('voucherSave').onclick();assert.equal(saved.settlement.item,'教耗材費');assert.equal(saved.settlement.rows.length,2);assert.equal(saved.settlement.rows[0].budget,'16,800');
  get('voucherSettlementRows').children[1].querySelectorAll('button')[2].onclick();assert.equal(get('voucherSettlementBudget').textContent,'16,800');
  get('voucherChecklistRows').children[6].querySelector('button').onclick();assert.equal(get('voucherSheetsPane').classList.contains('hidden'),false);
- for(const [name,value] of Object.entries({account:'會計科目測試',summary:'摘要測試',payee:'付款對象測試',payment:'借支核銷',amount:'141489'}))get('voucherForm').listeners.input({target:{name,value}});
+ assert.deepEqual(get('payment').children.map(c=>c.value),['','核銷(待付款)','管理費沖轉','借支核銷(漢龍簽)']);
+ for(const [name,value] of Object.entries({account:'會計科目測試',summary:'摘要測試',payee:'付款對象測試',payment:'借支核銷(漢龍簽)',amount:'141489'}))get('voucherForm').listeners.input({target:{name,value}});
  assert.equal(get('voucherDetailAmount').value,'141,489');
  get('voucherAdd').onclick();
  assert.equal(get('voucherDetailAmount').value,'');
  await get('voucherSave').onclick();
- assert.equal(saved.sheets[0].account,'會計科目測試');assert.equal(saved.sheets[1].account,'會計科目測試');assert.equal(saved.sheets[1].summary,'摘要測試');assert.equal(saved.sheets[1].payee,'付款對象測試');assert.equal(saved.sheets[1].payment,'借支核銷');assert.equal(saved.sheets[1].amount,'');
+ assert.equal(saved.sheets[0].account,'會計科目測試');assert.equal(saved.sheets[1].account,'會計科目測試');assert.equal(saved.sheets[1].summary,'摘要測試');assert.equal(saved.sheets[1].payee,'付款對象測試');assert.equal(saved.sheets[1].payment,'借支核銷(漢龍簽)');assert.equal(saved.sheets[1].amount,'');
 
  get('voucherChecklistTab').onclick();assert.equal(get('voucherChecklistProgressText').textContent,'2 / 11');
  session.isAdmin=false;get('voucherChecklistTab').onclick();

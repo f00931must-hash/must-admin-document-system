@@ -76,6 +76,11 @@ if(root){
   for(const p of projects)projectSelect.add(new Option(p,p));
   if(v&&!projects.includes(v))projectSelect.add(new Option(v+'（原設定）',v));
   projectSelect.value=v;
+  const paymentSelect=input('payment'),payment=sheets[active].payment||'',paymentOptions=['核銷(待付款)','管理費沖轉','借支核銷(漢龍簽)'];
+  paymentSelect.replaceChildren(new Option('請選擇沖銷／付款',''));
+  for(const option of paymentOptions)paymentSelect.add(new Option(option,option));
+  if(payment&&!paymentOptions.includes(payment))paymentSelect.add(new Option(payment+'（原資料）',payment));
+  paymentSelect.value=payment;
   const fundingSelect=approvalInput('funding'),fundingOptions=approvalFundingOptions(projects),selected=approval.funding||'';
   fundingSelect.replaceChildren(new Option('請選擇經費來源',''));
   for(const f of fundingOptions)fundingSelect.add(new Option(f,f));
