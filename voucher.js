@@ -2,6 +2,7 @@ import {blankVoucher,copyVoucher,amountCells,renderVoucherXml} from './voucher-c
 import {voucherTemplate} from './voucher-template.js?v=3';
 import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop} from './voucher-storage.js?v=2';
 import {defaultSop,getSop,validTemplate,newChecklist,caseChecklist,checklistCounts,updateStatus} from './voucher-checklist.mjs?v=1';
+import {printableItems,openPrintWindow,renderPrintPages,showPrintPages} from './voucher-print.mjs?v=1';
 const $=id=>document.getElementById(id);
 const root=$('voucher');
 if(root){
@@ -19,7 +20,7 @@ if(root){
  function controls(){
   const can=authorized();
   $('voucherNew').disabled=!can||busy;$('voucherRefresh').disabled=!can||busy;
-  for(const key of ['voucherSave','voucherDownload','voucherAdd','voucherBack'])$(key).disabled=!can||busy||!editing;
+  for(const key of ['voucherSave','voucherDownload','voucherAdd','voucherBack','voucherPrint'])$(key).disabled=!can||busy||!editing;
   $('voucherRemove').disabled=!can||busy||active===0;
   $('voucherTitle').disabled=busy;
   for(const k of fields)input(k).disabled=busy;
@@ -186,6 +187,20 @@ if(root){
   try{await saveVoucherProjects(session,updated);if(token!==generation)return;projects=updated;updateOptions();message('共用計畫名稱已儲存。');}
   catch(e){if(token===generation)message('設定儲存失敗：'+e.message,true);}
   finally{if(token===generation){settingsBusy=false;controls();}}
+ };
+ $('voucherPrint').onclick=async()=>{
+  if(!authorized()||busy||!editing)return;
+  const items=printableItems(checklist);
+  if(!items.length){message('目前沒有已完成且可由系統列印的文件。');return;}
+  const token=generation;let popup;
+  try{
+   popup=openPrintWindow();busy=true;controls();message('正在準備列印文件…');
+   const pages=await renderPrintPages(items,{sheets:sheets.map(v=>({...v}))});
+   if(token!==generation||!authorized()){popup.close();return;}
+   await showPrintPages(popup,pages);
+   if(token===generation)message('已開啟 '+pages.length+' 頁列印預覽。');
+  }catch(e){if(popup&&!popup.closed)popup.close();if(token===generation)message(e.message||'無法準備列印文件。',true);}
+  finally{if(token===generation){busy=false;controls();}}
  };
  $('voucherDownload').onclick=()=>{
   if(!authorized()||busy||!editing)return;
