@@ -6,13 +6,13 @@ import {approvalTemplate} from './approval-template.js?v=2';
 import {approvalFields,blankApproval,displayRocDate,approvalFundingOptions} from './approval-core.mjs?v=2';
 import {blankVoucher,copyVoucher,amountCells,renderVoucherXml} from './voucher-core.mjs?v=3';
 import {voucherTemplate} from './voucher-template.js?v=3';
-import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop} from './voucher-storage.js?v=7';
+import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop,saveVoucherSettlementItems} from './voucher-storage.js?v=8';
 import {defaultSop,getSop,validTemplate,newChecklist,caseChecklist,checklistCounts,updateStatus} from './voucher-checklist.mjs?v=1';
 import {downloadableWordItems,createReimbursementWord,createApprovalWord,createReportWord,createPhotosWord,createSettlementWord,reimbursementFilename} from './voucher-word.mjs?v=8';
 const $=id=>document.getElementById(id);
 const root=$('voucher');
 if(root){
- const nav=document.querySelector('.nav[data-view="voucher"]');
+ const nav=document.querySelector('.nav[data-view="voucher"]'),settingsPage=$('voucherSettingsPage'),settingsNav=$('voucherSettingsNav');
  const editor=$('voucherForm'),projectSelect=$('voucherProject'),amountInput=$('voucherAmount'),tabs=$('voucherTabs'),app=$('appView');
  const approvalForm=$('voucherApprovalForm'),approvalInput=k=>approvalForm.elements.namedItem(k);
  let approval=blankApproval();
@@ -25,11 +25,13 @@ if(root){
  const fields=['budget','project','number','amount','purpose'];
  const input=k=>editor.elements.namedItem(k);
  let session=null,account='',projects=[],records=[],sheets=[blankVoucher()],active=0,id='',revision=0,dirty=false,busy=false,editing=false,generation=0,settingsLoaded=false,settingsBusy=false;
+ let settlementItems=['輔導學生活動費'],projectDirty=false,itemsDirty=false;
  let sop=getSop(null),sopDraft=getSop(null),sopDirty=false,checklist=newChecklist(sop),casePage='checklist';
  const authorized=()=>!app.classList.contains('hidden')&&session&&session.email===account;
  const currentAccount=()=>($('userEmail').textContent.split('\n').at(-1)||'').trim().toLowerCase();
  const toggle=(element,show)=>element.classList.toggle('hidden',!show);
  function message(text='',error=false){$('voucherStatus').textContent=text;$('voucherStatus').classList.toggle('voucher-error',error);}
+ function settingsMessage(text='',error=false){$('voucherSettingsStatus').textContent=text;$('voucherSettingsStatus').classList.toggle('voucher-error',error);}
  function recordStatus(){ $('voucherRecordStatus').textContent=dirty?'尚未儲存的變更':id?'已儲存':'尚未儲存'; }
  function controls(){
   const can=authorized();
@@ -46,9 +48,11 @@ if(root){
   for(let i=0;i<4;i++){for(const key of ['Upload','Caption'])$('voucherPhoto'+key+i).disabled=!can||busy||!editing;$('voucherPhotoRemove'+i).disabled=!can||busy||!editing||!photos.items[i].data;}
   tabs.querySelectorAll('button').forEach(b=>b.disabled=busy);
   $('voucherSaveProjects').disabled=!can||settingsBusy||!settingsLoaded||!session?.isAdmin;
-  toggle($('voucherSettingsBtn'),!!can&&session.isAdmin);
-  toggle($('voucherSopBtn'),!!can&&session.isAdmin);
-  if(!can||!session.isAdmin)toggle($('voucherSopSettings'),false);
+  toggle(settingsNav,!!can&&session.isAdmin);
+  settingsNav.disabled=!can||!session?.isAdmin;
+  if(!can||!session.isAdmin)toggle(settingsPage,false);
+  $('voucherSaveSettlementItems').disabled=!can||settingsBusy||!settingsLoaded||!session?.isAdmin;
+  $('voucherProjects').disabled=$('voucherSettlementItems').disabled=settingsBusy||!can||!session?.isAdmin;
   $('voucherSopSave').disabled=!can||settingsBusy||!settingsLoaded||!session?.isAdmin;
   $('voucherSopAdd').disabled=!can||settingsBusy||!session?.isAdmin;
   $('voucherSopRows').querySelectorAll('input,button').forEach(el=>el.disabled=settingsBusy);
@@ -62,7 +66,6 @@ if(root){
   $('voucherApprovalTab').className=casePage==='approval'?'primary':'secondary';$('voucherApprovalTab').setAttribute('aria-current',casePage==='approval'?'page':'false');
   $('voucherSheetsTab').className=casePage==='sheets'?'primary':'secondary';
   $('voucherChecklistTab').setAttribute('aria-current',casePage==='checklist'?'page':'false');$('voucherSheetsTab').setAttribute('aria-current',casePage==='sheets'?'page':'false');
-  if(!can||!session.isAdmin)toggle($('voucherSettings'),false);
   toggle($('voucherEditorPane'),editing);toggle($('voucherListPane'),!editing);
   recordStatus();
  }
@@ -82,6 +85,11 @@ if(root){
   ss.replaceChildren(new Option('請選擇經費來源',''));
   for(const f of fundingOptions)ss.add(new Option(f,f));
   if(sf&&!fundingOptions.includes(sf))ss.add(new Option(sf+'（原設定）',sf));ss.value=sf;
+  const itemSelect=settlementInput('item'),itemValue=settlement.item;
+  itemSelect.replaceChildren(new Option('請選擇項目',''));
+  for(const v of settlementItems)itemSelect.add(new Option(v,v));
+  if(itemValue&&!settlementItems.includes(itemValue))itemSelect.add(new Option(itemValue+'（原設定）',itemValue));
+  itemSelect.value=itemValue;
   const personSelect=reportInput('person'),personNames=session?.personNames||[],selectedPerson=report.person||'';
   personSelect.replaceChildren(new Option(personNames.length?'請選擇承辦人':'尚未設定承辦人姓名',''));
   for(const name of personNames)personSelect.add(new Option(name,name));
@@ -195,15 +203,14 @@ if(root){
    row.append(order,name,actions);list.append(row);
   });
  }
- $('voucherSopBtn').onclick=()=>{if(!authorized()||!session.isAdmin)return;const d=$('voucherSopSettings');toggle(d,d.classList.contains('hidden'));d.open=!d.classList.contains('hidden');};
  $('voucherSopAdd').onclick=()=>{if(!authorized()||!session.isAdmin||settingsBusy||sopDraft.length>=50)return;sopDraft.push({id:'custom-'+(globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2)),label:''});sopDirty=true;renderSop();$('voucherSopRows').lastElementChild?.querySelector('input')?.focus();};
  $('voucherSopSave').onclick=async()=>{
   if(!authorized()||!session.isAdmin||settingsBusy||!settingsLoaded)return;
   const template=sopDraft.map(r=>({id:r.id,label:r.label.trim()}));
-  if(!validTemplate(template)){message('請確認每個項目都有名稱，最多 50 項。',true);return;}
-  const token=generation;settingsBusy=true;controls();message('儲存核銷 SOP 中…');
-  try{await saveVoucherSop(session,template);if(token!==generation)return;sop=getSop(template);sopDraft=getSop(template);sopDirty=false;renderSop();message('SOP 已儲存。僅之後新增的案件採用新版順序。');}
-  catch(e){if(token===generation)message('SOP 儲存失敗：'+e.message,true);}
+  if(!validTemplate(template)){settingsMessage('請確認每個項目都有名稱，最多 50 項。',true);return;}
+  const token=generation;settingsBusy=true;controls();settingsMessage('儲存核銷 SOP 中…');
+  try{await saveVoucherSop(session,template);if(token!==generation)return;sop=getSop(template);sopDraft=getSop(template);sopDirty=false;renderSop();settingsMessage('SOP 已儲存。僅之後新增的案件採用新版順序。');}
+  catch(e){if(token===generation)settingsMessage('SOP 儲存失敗：'+e.message,true);}
   finally{if(token===generation){settingsBusy=false;controls();}}
  };
  function renderList(){
@@ -229,9 +236,9 @@ if(root){
  }
  async function synchronize(){
   const next=app.classList.contains('hidden')?'':currentAccount();
-  if(next===account)return;const token=++generation;account=next;session=null;projects=[];records=[];busy=false;settingsBusy=false;settingsLoaded=false;sop=getSop(null);sopDraft=getSop(null);sopDirty=false;renderSop();$('voucherSopSettings').open=false;toggle($('voucherSopSettings'),false);clearEditor();$('voucherProjects').value='';$('voucherSettings').open=false;toggle($('voucherSettings'),false);renderList();message();
+  if(next===account)return;const token=++generation;account=next;session=null;projects=[];records=[];busy=false;settingsBusy=false;settingsLoaded=false;sop=getSop(null);sopDraft=getSop(null);sopDirty=false;projectDirty=false;itemsDirty=false;settlementItems=['輔導學生活動費'];renderSop();toggle(settingsPage,false);clearEditor();$('voucherProjects').value='';$('voucherSettlementItems').value='';renderList();message();settingsMessage();
   if(!account)return;message('確認權限中…');
-  try{const s=await getVoucherSession();if(token!==generation||s?.email!==account)return;session=s;projects=s.projects;sop=getSop(s.sop);sopDraft=getSop(s.sop);renderSop();settingsLoaded=true;
+  try{const s=await getVoucherSession();if(token!==generation||s?.email!==account)return;session=s;projects=s.projects;settlementItems=s.settlementItems??['輔導學生活動費'];$('voucherSettlementItems').value=settlementItems.join('\n');sop=getSop(s.sop);sopDraft=getSop(s.sop);renderSop();settingsLoaded=true;
    let suggestion='';
    if(s.isAdmin&&!projects.length){try{const local=JSON.parse(localStorage.getItem('must-admin-voucher-projects-v1:'+account)||'[]');if(Array.isArray(local))suggestion=local.filter(p=>typeof p==='string').join('\n');}catch{}}
    $('voucherProjects').value=projects.join('\n')||suggestion;render();message();if(!root.classList.contains('hidden'))await refresh();
@@ -292,14 +299,26 @@ if(root){
   finally{if(token===generation){busy=false;controls();}}
  }
  $('voucherSave').onclick=save;
- $('voucherSettingsBtn').onclick=()=>{if(!authorized()||!session.isAdmin)return;const d=$('voucherSettings');toggle(d,d.classList.contains('hidden'));d.open=!d.classList.contains('hidden');};
+ settingsNav.addEventListener('click',e=>{if(!authorized()||!session?.isAdmin){e.preventDefault();e.stopImmediatePropagation();}},true);
+ $('voucherProjects').oninput=()=>{projectDirty=true;};
+ $('voucherSettlementItems').oninput=()=>{itemsDirty=true;};
+ $('voucherSaveSettlementItems').onclick=async()=>{
+  if(!authorized()||!session.isAdmin||settingsBusy||!settingsLoaded)return;
+  const items=[...new Set($('voucherSettlementItems').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];
+  if(!items.length||items.length>200||items.some(x=>x.length>100)){settingsMessage('請輸入 1 至 200 個項目，每項最多100字。',true);return;}
+  const token=generation;settingsBusy=true;controls();settingsMessage('儲存項目選單中…');
+  try{await saveVoucherSettlementItems(session,items);if(token!==generation)return;settlementItems=items;itemsDirty=false;$('voucherSettlementItems').value=items.join('\n');updateOptions();settingsMessage('經費結算項目已儲存。');}
+  catch(e){if(token===generation)settingsMessage('設定儲存失敗：'+e.message,true);}
+  finally{if(token===generation){settingsBusy=false;controls();}}
+ };
+
  $('voucherSaveProjects').onclick=async()=>{
   if(!authorized()||!session.isAdmin||settingsBusy||!settingsLoaded)return;
   const updated=[...new Set($('voucherProjects').value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean))];
-  if(updated.length>200||updated.some(p=>p.length>300)){message('最多 200 個計畫，每個名稱最多 300 字。',true);return;}
-  const token=generation;settingsBusy=true;controls();message('儲存計畫名稱中…');
-  try{await saveVoucherProjects(session,updated);if(token!==generation)return;projects=updated;updateOptions();message('共用計畫名稱已儲存。');}
-  catch(e){if(token===generation)message('設定儲存失敗：'+e.message,true);}
+  if(updated.length>200||updated.some(p=>p.length>300)){settingsMessage('最多 200 個計畫，每個名稱最多 300 字。',true);return;}
+  const token=generation;settingsBusy=true;controls();settingsMessage('儲存計畫名稱中…');
+  try{await saveVoucherProjects(session,updated);if(token!==generation)return;projects=updated;projectDirty=false;$('voucherProjects').value=updated.join('\n');updateOptions();settingsMessage('共用計畫名稱已儲存。');}
+  catch(e){if(token===generation)settingsMessage('設定儲存失敗：'+e.message,true);}
   finally{if(token===generation){settingsBusy=false;controls();}}
  };
  $('voucherDownloadCase').onclick=()=>{
@@ -357,15 +376,16 @@ if(root){
  $('openVoucherBtn').onclick=()=>nav.click();
  // The existing router handles navigation. Reload shared options on each visit, retaining unsaved edits.
  async function entered(){
-  if(root.classList.contains('hidden')||!authorized())return;const token=generation;
+  if((root.classList.contains('hidden')&&settingsPage.classList.contains('hidden'))||!authorized())return;const token=generation;
   if(settingsBusy)return;
-  try{const fresh=await getVoucherSession();if(token!==generation||!fresh||fresh.email!==account)return;session=fresh;projects=fresh.projects;sop=getSop(fresh.sop);if(!sopDirty){sopDraft=getSop(fresh.sop);renderSop();}settingsLoaded=true;if(!session.isAdmin)toggle($('voucherSettings'),false);else if(projects.length)$('voucherProjects').value=projects.join('\n');updateOptions();controls();if(!editing)await refresh();}
+  try{const fresh=await getVoucherSession();if(token!==generation||!fresh||fresh.email!==account||settingsBusy)return;session=fresh;projects=fresh.projects;settlementItems=fresh.settlementItems??['輔導學生活動費'];sop=getSop(fresh.sop);if(!sopDirty){sopDraft=getSop(fresh.sop);renderSop();}settingsLoaded=true;if(!session.isAdmin){toggle(settingsPage,false);}else{if(!projectDirty)$('voucherProjects').value=projects.join('\n');if(!itemsDirty)$('voucherSettlementItems').value=settlementItems.join('\n');}updateOptions();controls();if(!editing&&!root.classList.contains('hidden'))await refresh();}
   catch(e){if(token===generation)message('無法更新共用設定：'+e.message,true);}
  }
- new MutationObserver(entered).observe(root,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(()=>{if(!root.classList.contains('hidden'))entered();}).observe(root,{attributes:true,attributeFilter:['class']});
+ new MutationObserver(()=>{if(!settingsPage.classList.contains('hidden'))entered();}).observe(settingsPage,{attributes:true,attributeFilter:['class']});
  new MutationObserver(synchronize).observe(app,{attributes:true,attributeFilter:['class']});
  new MutationObserver(synchronize).observe($('userEmail'),{childList:true,characterData:true,subtree:true});
- $('logoutBtn').addEventListener('click',e=>{if(busy||settingsBusy||(dirty&&!canDiscard())||(sopDirty&&!confirm('SOP 設定尚未儲存，確定離開？'))){e.preventDefault();e.stopImmediatePropagation();}},true);
- window.addEventListener('beforeunload',e=>{if(dirty||busy||settingsBusy||sopDirty){e.preventDefault();e.returnValue='';}});
+ $('logoutBtn').addEventListener('click',e=>{if(busy||settingsBusy||(dirty&&!canDiscard())||((sopDirty||projectDirty||itemsDirty)&&!confirm('核銷設定尚未儲存，確定離開？'))){e.preventDefault();e.stopImmediatePropagation();}},true);
+ window.addEventListener('beforeunload',e=>{if(dirty||busy||settingsBusy||sopDirty||projectDirty||itemsDirty){e.preventDefault();e.returnValue='';}});
  synchronize();renderSop();renderChecklist();render();renderList();
 }

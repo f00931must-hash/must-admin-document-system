@@ -6,7 +6,7 @@ function harness(role='teacher'){
  const ctx={TextEncoder,getApp:()=>({}),getAuth:()=>auth,getFirestore:()=>({}),doc:(_,collection,key)=>({collection,key}),collection:(_,c)=>c,query:(c,w)=>({c,w}),where:(...args)=>args, getDoc:async r=>snap(r.collection==='settings'?state.settings:state.docs[r.key],r.key),getDocs:async()=>({docs:Object.entries(state.docs).map(([k,v])=>snap(v,k))}),serverTimestamp:()=>0,
  addDoc:async(c,data)=>{writes.push(['add',c,data]);return {id:'new'}},updateDoc:async(ref,payload)=>writes.push(['update',ref,payload]),
  runTransaction:async(_,fn)=>fn({get:async r=>snap(state.docs[r.key],r.key),update:(r,p)=>writes.push(['tx',r,p])})};
- const source=raw.replace(/^import .*;$/gm,'').replace(/export async function/g,'async function')+'\nthis.api={getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop}';
+ const source=raw.replace(/^import .*;$/gm,'').replace(/export async function/g,'async function')+'\nthis.api={getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop,saveVoucherSettlementItems}';
  vm.runInNewContext(source,ctx);return {api:ctx.api,writes,state,auth};
 }
 test('only voucher records are listed, existing ISP never updated',async()=>{const h=harness(),s=await h.api.getVoucherSession();const records=await h.api.readVoucherRecords(s);assert.equal(records.length,1);assert.equal(records[0].id,'voucher');await assert.rejects(h.api.saveVoucherRecord(s,{id:'other',revision:0,title:'unsafe',sheets:[]}));assert.equal(h.writes.length,0);});
@@ -25,4 +25,17 @@ test('report staff choices use enabled teachers and admin display names only',as
   'blank@example.com':{enabled:true,role:'teacher'}
  });
  const s=await h.api.getVoucherSession();assert.deepEqual(Array.from(s.personNames).sort(),['甲老師','乙老師'].sort());assert.equal(h.writes.length,0);
+});
+
+test('settlement items default and admin-only update preserve every other setting',async()=>{
+ const h=harness(),s=await h.api.getVoucherSession();
+ assert.deepEqual(Array.from(s.settlementItems),['輔導學生活動費']);
+ await assert.rejects(h.api.saveVoucherSettlementItems(s,['甲']));assert.equal(h.writes.length,0);
+ const admin=harness('admin'),a=await admin.api.getVoucherSession();
+ await admin.api.saveVoucherSettlementItems(a,['輔導學生活動費','教耗材費','教耗材費']);
+ assert.deepEqual(JSON.parse(JSON.stringify(admin.writes[0][2])),{voucherSettlementItems:['輔導學生活動費','教耗材費']});
+ assert.equal(admin.writes[0][1].key,'adminAccess');
+ await assert.rejects(admin.api.saveVoucherSettlementItems(a,[]));
+ admin.state.settings.voucherSettlementItems=['甲','乙'];
+ const fresh=await admin.api.getVoucherSession();assert.deepEqual(Array.from(fresh.settlementItems),['甲','乙']);
 });

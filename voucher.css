@@ -76,3 +76,14 @@
 #voucher .voucher-settlement-table .settlement-amount{text-align:right;font-variant-numeric:tabular-nums}
 #voucher .voucher-settlement-table tfoot td{background:#e4f1ea;font-weight:bold;text-align:right;white-space:pre-line}
 #voucher .voucher-settlement-table td:last-child button{padding:5px;margin:2px}
+.sidebar .voucher-settings-nav{font-size:13px;margin-top:-5px}
+.rail-expanded .sidebar .voucher-settings-nav{padding-left:28px}
+#voucherSettingsPage .editor-card{margin-bottom:18px}
+#voucherSettingsPage .voucher-tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#voucherSettingsPage .voucher-hint{color:#667085;font-size:13px;margin:4px 0}
+#voucherSettingsPage .voucher-error{color:#b91c1c}
+#voucherSettingsPage .voucher-status{min-height:1.5em;margin:8px 0;position:sticky;bottom:10px;background:#f2f6f8;padding:8px 12px;border-radius:8px}
+#voucherSettingsPage .voucher-sop-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;margin:8px 0}
+#voucherSettingsPage .voucher-sop-actions{display:flex;gap:5px;flex-wrap:wrap}
+#voucherSettingsPage textarea{margin:8px 0 14px;min-height:100px}
+@media(max-width:720px){#voucherSettingsPage .voucher-sop-row{grid-template-columns:28px minmax(0,1fr)}#voucherSettingsPage .voucher-sop-actions{grid-column:2}}

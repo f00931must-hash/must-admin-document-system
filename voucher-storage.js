@@ -17,7 +17,8 @@ export async function getVoucherSession(){
  const ownerEmail=access?.role==='assistant'?norm(access.ownerEmail):email;
  if(!access||!ownerEmail)throw new Error('沒有行政文書使用權限。');
  const personNames=[...new Set(Object.values(data.users||{}).filter(u=>u?.enabled===true&&['teacher','admin'].includes(u.role)&&typeof u.displayName==='string').map(u=>u.displayName.trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
- const session={email,uid,ownerEmail,personNames,isAdmin:base?.enabled===true&&base.role==='admin',projects:Array.isArray(data.voucherProjectNames)?data.voucherProjectNames.filter(p=>typeof p==='string'):[],sop:data.voucherChecklistTemplate||null};
+ const settlementItems=Array.isArray(data.voucherSettlementItems)?[...new Set(data.voucherSettlementItems.filter(v=>typeof v==='string').map(v=>v.trim()).filter(Boolean))]:['輔導學生活動費'];
+ const session={settlementItems,email,uid,ownerEmail,personNames,isAdmin:base?.enabled===true&&base.role==='admin',projects:Array.isArray(data.voucherProjectNames)?data.voucherProjectNames.filter(p=>typeof p==='string'):[],sop:data.voucherChecklistTemplate||null};
  check(session);return session;
 }
 export async function readVoucherRecords(session){
@@ -64,4 +65,10 @@ export async function saveVoucherSop(session,template){
  // Dedicated field only; never replace existing settings or records.
  await updateDoc(config,{voucherChecklistTemplate:template});
  check(session);
+}
+
+export async function saveVoucherSettlementItems(session,items){
+ check(session);if(!session.isAdmin)throw new Error('僅管理員可以設定經費結算項目。');
+ if(!Array.isArray(items)||!items.length||items.length>200||items.some(v=>typeof v!=='string'||!v.trim()||v.length>100))throw new Error('請輸入 1 至 200 個項目，每項最多100字。');
+ await updateDoc(config,{voucherSettlementItems:[...new Set(items.map(v=>v.trim()))]});check(session);
 }
