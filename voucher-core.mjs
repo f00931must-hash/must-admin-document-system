@@ -1,6 +1,6 @@
 export const denominations = ['億','千','佰','十','萬','千','佰','十','元'];
-export const blankVoucher = () => ({budget:'',project:'',number:'',amount:'',purpose:''});
-export function copyVoucher(first) { return {budget:first.budget||'',project:first.project||'',number:first.number||'',purpose:first.purpose||'',amount:''}; }
+export const blankVoucher = () => ({budget:'',project:'',number:'',amount:'',purpose:'',account:'',summary:'',payee:'',payment:''});
+export function copyVoucher(first) { return {budget:first.budget||'',project:first.project||'',number:first.number||'',purpose:first.purpose||'',account:first.account||'',summary:first.summary||'',payee:first.payee||'',payment:first.payment||'',amount:''}; }
 export function amountCells(value) {
   if (value === '') return Array(9).fill('');
   if (!/^[0-9]{1,8}$/.test(value)) throw new Error('金額請輸入 1 至 8 位阿拉伯數字（整數）。');
@@ -12,9 +12,18 @@ export function displayedAmount(value) {
 }
 export function voucherTokens(v) {
   const units = [...String(v.project||'')].reduce((n,c)=>n+(c.charCodeAt(0)<128?0.55:1),0);
-  if(units>82) throw new Error('計畫名稱過長，超出財務公版欄位容量，請先確認計畫名稱。');
+  if(units>150) throw new Error('計畫名稱過長，超出財務公版欄位容量，請先確認計畫名稱。');
   const size=units<=27?22:units<=65?18:16;
-  const tokens = {...v, amount:displayedAmount(v.amount),projectsize:String(size),projectline:String(size===22?260:220)};
+  const purposeLines=String(v.purpose||'').split(/\r?\n/).reduce((n,line)=>n+Math.max(1,Math.ceil([...line].reduce((m,c)=>m+(c.charCodeAt(0)<128?0.55:1),0)/24)),0);
+  const tokens = {...blankVoucher(),...v,detailamount:v.amount===''?'':Number(v.amount).toLocaleString('en-US'),purposeheight:String(Math.max(340,Math.ceil((purposeLines+1)*230-680))), amount:displayedAmount(v.amount),projectsize:String(size),projectline:String(size===22?260:220)};
+  // Keep the five-column detail table readable on one sheet; compact longer fields only.
+  for(const [k,width,label] of [['account',97,'會計科目'],['summary',148,'內容及摘要'],['payee',83,'付款對象'],['payment',109,'沖銷／付款']]){
+    const countLines=size=>String(v[k]??'').split(/\r?\n/).reduce((n,line)=>n+Math.max(1,Math.ceil([...line].reduce((m,c)=>m+(c.charCodeAt(0)<128?0.55:1),0)*size/width)),0);
+    const size=countLines(10)>5?8:10;
+    if(countLines(size)>22)throw new Error(label+'文字或換行過多，超出一頁憑證的容量，請精簡文字。');
+    tokens[k+'size']=String(size*2);tokens[k+'line']=String(size===10?230:184);
+  }
+  if(purposeLines>14)throw new Error('用途說明換行過多，請精簡文字。');
   amountCells(v.amount).forEach((digit,i)=>tokens['digit'+i]=digit);
   return tokens;
 }

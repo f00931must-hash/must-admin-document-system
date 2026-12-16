@@ -4,11 +4,11 @@ import {reportTemplate} from './report-template.js?v=1';
 import {reportFields,blankReport} from './report-core.mjs?v=3';
 import {approvalTemplate} from './approval-template.js?v=2';
 import {approvalFields,blankApproval,displayRocDate,approvalFundingOptions} from './approval-core.mjs?v=2';
-import {blankVoucher,copyVoucher,amountCells,renderVoucherXml} from './voucher-core.mjs?v=3';
-import {voucherTemplate} from './voucher-template.js?v=3';
+import {blankVoucher,copyVoucher,amountCells,renderVoucherXml} from './voucher-core.mjs?v=4';
+import {voucherTemplate} from './voucher-template.js?v=4';
 import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop,saveVoucherSettlementItems} from './voucher-storage.js?v=8';
 import {defaultSop,getSop,validTemplate,newChecklist,caseChecklist,checklistCounts,updateStatus} from './voucher-checklist.mjs?v=1';
-import {downloadableWordItems,createReimbursementWord,createApprovalWord,createReportWord,createPhotosWord,createSettlementWord,reimbursementFilename} from './voucher-word.mjs?v=9';
+import {downloadableWordItems,createReimbursementWord,createApprovalWord,createReportWord,createPhotosWord,createSettlementWord,reimbursementFilename} from './voucher-word.mjs?v=10';
 const $=id=>document.getElementById(id);
 const root=$('voucher');
 if(root){
@@ -22,7 +22,7 @@ if(root){
  let photos=blankPhotos();
  const settlementForm=$('voucherSettlementForm'),settlementInput=k=>settlementForm.elements.namedItem(k);
  let settlement=blankSettlement();
- const fields=['budget','project','number','amount','purpose'];
+ const fields=['budget','project','number','amount','purpose','account','summary','payee','payment'];
  const input=k=>editor.elements.namedItem(k);
  let session=null,account='',projects=[],records=[],sheets=[blankVoucher()],active=0,id='',revision=0,dirty=false,busy=false,editing=false,generation=0,settingsLoaded=false,settingsBusy=false;
  let settlementItems=['輔導學生活動費'],projectDirty=false,itemsDirty=false;
@@ -100,6 +100,7 @@ if(root){
   let values;
   try{values=amountCells(sheets[active].amount);amountInput.setCustomValidity('');}
   catch(err){values=Array(9).fill('');amountInput.setCustomValidity(err.message);}
+  $('voucherDetailAmount').value=amountInput.validationMessage?'':(sheets[active].amount&&/^[0-9]{1,8}$/.test(sheets[active].amount)?Number(sheets[active].amount).toLocaleString('en-US'):'');
   $('voucherDigitValues').replaceChildren(...values.map(value=>{const td=document.createElement('td');td.textContent=value;return td;}));
  }
  function renderPhotos(){
