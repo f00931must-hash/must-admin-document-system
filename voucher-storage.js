@@ -29,9 +29,10 @@ export async function readVoucherRecord(session,id){
  if(!snap.exists()||data.type!==type||data.ownerEmail!==session.ownerEmail)throw new Error('找不到此核銷紀錄。');
  return {id:snap.id,...data};
 }
-export async function saveVoucherRecord(session,{id,revision,title,sheets,checklist}){
+export async function saveVoucherRecord(session,{id,revision,title,sheets,checklist,approval}){
  check(session);
  const payload={title,sheets,updatedAt:serverTimestamp(),lastEditorUid:session.uid,lastEditorEmail:session.email};
+ if(approval&&typeof approval==="object"&&!Array.isArray(approval))payload.approval=approval;
  if(Array.isArray(checklist))payload.checklist=checklist;
  if(!id){
   const ref=await addDoc(collection(db,'adminDocuments'),{...payload,type,ownerEmail:session.ownerEmail,ownerUid:session.uid,createdByUid:session.uid,createdByEmail:session.email,createdAt:serverTimestamp(),revision:1});

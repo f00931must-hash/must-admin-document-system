@@ -14,7 +14,7 @@ test('one native Word package contains all voucher sheets in order, with no page
   file(name,value){assert.equal(name,'word/document.xml');if(value===undefined)return {asText:()=>xml};this.rendered=value;}
   generate(options){calls++;assert.equal(options.mimeType,'application/vnd.openxmlformats-officedocument.wordprocessingml.document');return this.rendered;}
  }
- const checklist=[{id:'approval',status:'complete'},{id:'voucher',status:'complete'},{id:'insurance',status:'notRequired'}];
+ const checklist=[{id:'approval',status:'pending'},{id:'voucher',status:'complete'},{id:'insurance',status:'notRequired'}];
  const sheets=['001','002','003'].map((number,i)=>({number,budget:'專案',project:'活動',amount:String((i+1)*100),purpose:'測試'}));
  const result=createReimbursementWord(FakeZip,'template',checklist,sheets);
  assert.equal(calls,1);assert.match(result,/001：\$100.*002：\$200.*003：\$300/);

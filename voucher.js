@@ -1,13 +1,17 @@
+import {approvalTemplate} from './approval-template.js?v=1';
+import {approvalFields,blankApproval} from './approval-core.mjs?v=1';
 import {blankVoucher,copyVoucher,amountCells,renderVoucherXml} from './voucher-core.mjs?v=3';
 import {voucherTemplate} from './voucher-template.js?v=3';
-import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop} from './voucher-storage.js?v=2';
+import {getVoucherSession,readVoucherRecords,readVoucherRecord,saveVoucherRecord,saveVoucherProjects,saveVoucherSop} from './voucher-storage.js?v=3';
 import {defaultSop,getSop,validTemplate,newChecklist,caseChecklist,checklistCounts,updateStatus} from './voucher-checklist.mjs?v=1';
-import {downloadableWordItems,createReimbursementWord,reimbursementFilename} from './voucher-word.mjs?v=1';
+import {downloadableWordItems,createReimbursementWord,createApprovalWord,reimbursementFilename} from './voucher-word.mjs?v=2';
 const $=id=>document.getElementById(id);
 const root=$('voucher');
 if(root){
  const nav=document.querySelector('.nav[data-view="voucher"]');
  const editor=$('voucherForm'),projectSelect=$('voucherProject'),amountInput=$('voucherAmount'),tabs=$('voucherTabs'),app=$('appView');
+ const approvalForm=$('voucherApprovalForm'),approvalInput=k=>approvalForm.elements.namedItem(k);
+ let approval=blankApproval();
  const fields=['budget','project','number','amount','purpose'];
  const input=k=>editor.elements.namedItem(k);
  let session=null,account='',projects=[],records=[],sheets=[blankVoucher()],active=0,id='',revision=0,dirty=false,busy=false,editing=false,generation=0,settingsLoaded=false,settingsBusy=false;
@@ -20,10 +24,11 @@ if(root){
  function controls(){
   const can=authorized();
   $('voucherNew').disabled=!can||busy;$('voucherRefresh').disabled=!can||busy;
-  for(const key of ['voucherSave','voucherDownload','voucherAdd','voucherBack','voucherDownloadCase'])$(key).disabled=!can||busy||!editing;
+  for(const key of ['voucherSave','voucherDownload','voucherAdd','voucherBack','voucherDownloadCase','voucherApprovalDownload'])$(key).disabled=!can||busy||!editing;
   $('voucherRemove').disabled=!can||busy||active===0;
   $('voucherTitle').disabled=busy;
   for(const k of fields)input(k).disabled=busy;
+  for(const k of approvalFields)approvalInput(k).disabled=busy;
   tabs.querySelectorAll('button').forEach(b=>b.disabled=busy);
   $('voucherSaveProjects').disabled=!can||settingsBusy||!settingsLoaded||!session?.isAdmin;
   toggle($('voucherSettingsBtn'),!!can&&session.isAdmin);
@@ -33,16 +38,17 @@ if(root){
   $('voucherSopAdd').disabled=!can||settingsBusy||!session?.isAdmin;
   $('voucherSopRows').querySelectorAll('input,button').forEach(el=>el.disabled=settingsBusy);
   $('voucherChecklistRows').querySelectorAll('input,button').forEach(el=>el.disabled=!can||busy);
-  $('voucherChecklistTab').disabled=!can||busy;$('voucherSheetsTab').disabled=!can||busy;
-  toggle($('voucherChecklistPane'),casePage==='checklist');toggle($('voucherSheetsPane'),casePage==='sheets');
+  $('voucherChecklistTab').disabled=!can||busy;$('voucherSheetsTab').disabled=!can||busy;$('voucherApprovalTab').disabled=!can||busy;
+  toggle($('voucherChecklistPane'),casePage==='checklist');toggle($('voucherSheetsPane'),casePage==='sheets');toggle($('voucherApprovalPane'),casePage==='approval');
   $('voucherChecklistTab').className=casePage==='checklist'?'primary':'secondary';
+  $('voucherApprovalTab').className=casePage==='approval'?'primary':'secondary';$('voucherApprovalTab').setAttribute('aria-current',casePage==='approval'?'page':'false');
   $('voucherSheetsTab').className=casePage==='sheets'?'primary':'secondary';
   $('voucherChecklistTab').setAttribute('aria-current',casePage==='checklist'?'page':'false');$('voucherSheetsTab').setAttribute('aria-current',casePage==='sheets'?'page':'false');
   if(!can||!session.isAdmin)toggle($('voucherSettings'),false);
   toggle($('voucherEditorPane'),editing);toggle($('voucherListPane'),!editing);
   recordStatus();
  }
- function clearEditor(){sheets=[blankVoucher()];checklist=newChecklist(sop);casePage='checklist';active=0;id='';revision=0;dirty=false;editing=false;$('voucherTitle').value='';renderChecklist();render();}
+ function clearEditor(){approval=blankApproval();sheets=[blankVoucher()];checklist=newChecklist(sop);casePage='checklist';active=0;id='';revision=0;dirty=false;editing=false;$('voucherTitle').value='';renderChecklist();render();}
  function updateOptions(){
   const v=sheets[active].project;
   projectSelect.replaceChildren(new Option('請選擇計畫名稱',''));
@@ -58,6 +64,7 @@ if(root){
  }
  function render(){
   updateOptions();
+  for(const name of approvalFields)approvalInput(name).value=approval[name]??'';
   for(const name of fields)input(name).value=sheets[active][name]??'';
   tabs.replaceChildren(...sheets.map((_,i)=>{
    const b=document.createElement('button');b.type='button';b.className=i===active?'primary':'secondary';b.textContent='第 '+(i+1)+' 張';
@@ -68,6 +75,7 @@ if(root){
  }
  function setCasePage(page){if(!authorized()||busy||!editing)return;casePage=page;controls();}
  $('voucherChecklistTab').onclick=()=>setCasePage('checklist');
+ $('voucherApprovalTab').onclick=()=>setCasePage('approval');
  $('voucherSheetsTab').onclick=()=>setCasePage('sheets');
  function renderChecklist(){
   const c=checklistCounts(checklist);
@@ -85,6 +93,7 @@ if(root){
     radio.onchange=()=>{if(!authorized()||busy||!editing)return;checklist=updateStatus(checklist,item.id,value);changed();renderChecklist();controls();};cell.append(radio);row.append(cell);
    }
    const actions=document.createElement('div');actions.className='voucher-check-actions';actions.setAttribute('role','cell');
+   if(item.id==='approval'){const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='製作';b.setAttribute('aria-label','製作核銷簽呈紙');b.onclick=()=>setCasePage('approval');actions.append(b);}
    if(item.id==='voucher'){const b=document.createElement('button');b.type='button';b.className='primary';b.textContent='製作';b.setAttribute('aria-label','製作黏貼憑證');b.onclick=()=>setCasePage('sheets');actions.append(b);}
    if(item.status!=='pending'){const clear=document.createElement('button');clear.type='button';clear.className='secondary';clear.textContent='重設';clear.setAttribute('aria-label',item.label+'：重設為待準備');clear.onclick=()=>{if(!authorized()||busy||!editing)return;checklist=updateStatus(checklist,item.id,'pending');changed();renderChecklist();controls();};actions.append(clear);}
    row.append(actions);
@@ -155,12 +164,15 @@ if(root){
  async function openRecord(recordId){
   if(!authorized()||busy||!canDiscard())return;const token=generation;busy=true;controls();message('讀取核銷內容中…');
   try{const r=await readVoucherRecord(session,recordId);if(token!==generation)return;
-   id=r.id;revision=r.revision||0;checklist=caseChecklist(r.checklist,defaultSop);casePage='checklist';renderChecklist();sheets=Array.isArray(r.sheets)&&r.sheets.length?r.sheets.map(v=>({...blankVoucher(),...v})): [blankVoucher()];active=0;editing=true;dirty=false;$('voucherTitle').value=r.title||'';render();message();
+   id=r.id;revision=r.revision||0;approval={...blankApproval(),...(r.approval||{})};checklist=caseChecklist(r.checklist,defaultSop);casePage='checklist';renderChecklist();sheets=Array.isArray(r.sheets)&&r.sheets.length?r.sheets.map(v=>({...blankVoucher(),...v})): [blankVoucher()];active=0;editing=true;dirty=false;$('voucherTitle').value=r.title||'';render();message();
   }catch(e){if(token===generation)message('無法開啟：'+e.message,true);}
   finally{if(token===generation){busy=false;controls();}}
  }
  $('voucherBack').onclick=()=>{if(!authorized()||busy||!canDiscard())return;clearEditor();message();refresh();};
  $('voucherRefresh').onclick=refresh;$('voucherSearch').oninput=renderList;$('voucherTitle').oninput=changed;
+ approvalForm.addEventListener('submit',e=>e.preventDefault());
+ const changeApproval=e=>{if(!authorized()||busy||!editing||!approvalFields.includes(e.target.name))return;approval[e.target.name]=e.target.value;changed();};
+ approvalForm.addEventListener('input',changeApproval);approvalForm.addEventListener('change',changeApproval);
  editor.addEventListener('submit',e=>e.preventDefault());
  function changeField(e){if(!authorized()||busy||!editing||!fields.includes(e.target.name))return;sheets[active][e.target.name]=e.target.value;changed();if(e.target.name==='amount')updateAmount();}
  editor.addEventListener('input',changeField);editor.addEventListener('change',changeField);
@@ -172,7 +184,7 @@ if(root){
   // Saving an unfinished draft is allowed. Export validates all vouchers independently.
   const token=generation;busy=true;controls();message('儲存本筆核銷中…');
   try{
-   const result=await saveVoucherRecord(session,{id,revision,title,sheets:sheets.map(s=>({...s})),checklist:checklist.map(r=>({...r}))});
+   const result=await saveVoucherRecord(session,{id,revision,title,sheets:sheets.map(s=>({...s})),checklist:checklist.map(r=>({...r})),approval:{...approval}});
    if(token!==generation)return false;id=result.id;revision=result.revision;dirty=false;message('本筆核銷已儲存。');return true;
   }catch(e){if(token===generation)message('儲存失敗：'+e.message,true);return false;}
   finally{if(token===generation){busy=false;controls();}}
@@ -193,9 +205,16 @@ if(root){
   if(!downloadableWordItems(checklist).length){message('目前沒有已完成且可由系統下載 Word 的文件。');return;}
   try{
    if(typeof window.PizZip!=='function'||typeof window.saveAs!=='function')throw new Error('Word 元件尚未載入，請稍後再試。');
-   const blob=createReimbursementWord(window.PizZip,voucherTemplate,checklist,sheets);
+   const blob=createReimbursementWord(window.PizZip,voucherTemplate,checklist,sheets,approvalTemplate,approval);
    window.saveAs(blob,reimbursementFilename($('voucherTitle').value));
    message('已產生本筆核銷的完整 Word 文件。');
+  }catch(e){message(e.message||'無法產生 Word 檔案。',true);}
+ };
+ $('voucherApprovalDownload').onclick=()=>{
+  if(!authorized()||busy||!editing)return;
+  try{
+   if(typeof window.PizZip!=='function'||typeof window.saveAs!=='function')throw new Error('Word 元件尚未載入，請稍後再試。');
+   window.saveAs(createApprovalWord(window.PizZip,approvalTemplate,approval),'核銷簽呈紙.docx');message('已產生核銷簽呈紙。');
   }catch(e){message(e.message||'無法產生 Word 檔案。',true);}
  };
  $('voucherDownload').onclick=()=>{
