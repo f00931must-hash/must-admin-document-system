@@ -7,7 +7,7 @@ test('report uses ROC dates + actual weekdays, supports single day, and preserve
  assert.deepEqual(t.organizer,['健康與諮商中心','資源教室-老師']);assert.deepEqual(t.purpose,['目的甲','目的乙']);
  assert.throws(()=>reportTokens({...data,endDate:'115/11/06'}),/不可早於/);
  assert.match(renderReportXml('<w:p><w:r><w:t>{R_activity}</w:t></w:r></w:p>',{...data,activity:'&活動'}),/&amp;活動/);
- const x=renderReportXml('<w:p w14:paraId="12345678"><w:r><w:t>{R_process}</w:t></w:r></w:p>',data);assert.equal((x.match(/<w:p /g)||[]).length,2);assert.match(x,/第一天.*一、集合/);
+ const x=renderReportXml('<w:p w14:paraId="12345678"><w:r><w:t>{R_process}</w:t></w:r></w:p>',data);assert.equal((x.match(/<w:p /g)||[]).length,2);assert.match(x,/一、<\/w:t><w:tab\/><w:t[^>]*>第一天.*二、<\/w:t><w:tab\/><w:t[^>]*>集合/);
 });
 test('report is exportable only when marked complete',async()=>{
  const {downloadableWordItems}=await import('../voucher-word.mjs');
@@ -21,12 +21,23 @@ test('participants are fixed in new forms and exported Word, regardless of old v
  assert.deepEqual(reportTokens({...data,participants:''}).participants,expected);
  assert.deepEqual(reportTokens({...data,participants:'舊資料'}).participants,expected);
  const xml=renderReportXml('<w:p><w:r><w:t>{R_participants}</w:t></w:r></w:p>',data);
- assert.match(xml,/1\.資源教室學生及其協助同學.*2\.資源教室輔導人員/);
+ assert.match(xml,/1\.<\/w:t><w:tab\/><w:t[^>]*>資源教室學生及其協助同學.*2\.<\/w:t><w:tab\/><w:t[^>]*>資源教室輔導人員/);
 });
-test('process paragraphs align continuation lines to the marker width, without changing other paragraphs',async()=>{
+test('all report narrative fields restart numbering, skip blank lines and align wrapped text',async()=>{
  const {renderReportXml}=await import('../report-core.mjs');
- const p=k=>'<w:p><w:pPr><w:ind w:left="1300" w:hanging="1300"/></w:pPr><w:r><w:t>{R_'+k+'}</w:t></w:r></w:p>';
- const xml=renderReportXml(p('process')+p('review'),{...data,process:'第一天\n一、活動集合\n二、 活動進行\n十一、活動結束'});
- const ind=[...xml.matchAll(/<w:ind w:left="(\d+)"/g)].map(x=>Number(x[1]));
- assert.deepEqual(ind,[0,480,600,720,1300]);
+ const p=k=>'<w:p><w:pPr><w:pStyle w:val="Reporta7"/><w:numPr><w:numId w:val="905"/></w:numPr><w:ind w:left="1300" w:hanging="1300"/></w:pPr><w:r><w:t>{R_'+k+'}</w:t></w:r></w:p>';
+ const xml=renderReportXml(['purpose','process','review','outcome'].map(p).join(''),{...data,process:['第一天','一、活動集合','','二、 活動進行',...Array(8).fill('活動')].join('\n'),outcome:'4.72分'});
+ assert.equal((xml.match(/<w:t>一、<\/w:t>/g)||[]).length,4);
+ assert.match(xml,/<w:t>十一、<\/w:t><w:tab\/>/);
+ assert.match(xml,/<w:tab w:val="left" w:pos="840"\/>.*?<w:ind w:left="840" w:hanging="840"\/>/);
+ assert.match(xml,/<w:tab w:val="left" w:pos="600"\/>.*?<w:ind w:left="600" w:hanging="600"\/>/);
+ assert.doesNotMatch(xml,/numPr|Reporta7|1300|一、活動集合|二、 活動進行/);
+ assert.match(xml,/4\.72分/);
+});
+test('report font is explicitly 12pt 標楷體 for all runs and paragraph marks including the title',async()=>{
+ const {renderReportXml}=await import('../report-core.mjs');
+ const xml=renderReportXml('<w:p><w:pPr><w:rPr><w:sz w:val="36"/></w:rPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial"/><w:sz w:val="36"/><w:szCs w:val="28"/></w:rPr><w:t>標題</w:t></w:r><w:r><w:t>{R_activity}</w:t></w:r></w:p>',data);
+ assert.doesNotMatch(xml,/Arial|w:val="36"|w:val="28"/);
+ assert.equal((xml.match(/<w:sz w:val="24"\/>/g)||[]).length,3);
+ assert.equal((xml.match(/w:eastAsia="標楷體"/g)||[]).length,3);
 });
