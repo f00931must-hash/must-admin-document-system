@@ -56,14 +56,15 @@ test('first page is checklist; controls update progress and save without touchin
  get('voucherSettlementRows').children[1].querySelectorAll('button')[2].onclick();assert.equal(get('voucherSettlementBudget').textContent,'16,800');
  get('voucherChecklistRows').children[6].querySelector('button').onclick();assert.equal(get('voucherSheetsPane').classList.contains('hidden'),false);
  assert.deepEqual(get('payment').children.map(c=>c.value),['','核銷(待付款)','管理費沖轉','借支核銷(漢龍簽)']);
- get('voucherForm').listeners.input({target:{name:'purpose',value:'餐費'}});assert.equal(get('voucherPurposePreview').textContent,'完整用途說明：'+core.voucherPurposePrefix+'餐費');
+ get('voucherForm').listeners.input({target:{name:'project',value:'諮商中心-115教育部補助'}});get('voucherForm').listeners.input({target:{name:'purpose',value:'餐費'}});assert.equal(get('voucherPurposePreview').textContent,'完整用途說明：\n'+core.voucherPurposePrefix('115年度')+'餐費');
+ get('voucherForm').listeners.input({target:{name:'project',value:'諮商中心-116教育部補助'}});get('voucherForm').listeners.input({target:{name:'selfPay',value:'1200'}});assert.equal(get('voucherPurposePreview').textContent,'完整用途說明：\n自付額：1,200元\n'+core.voucherPurposePrefix('116年度')+'餐費');
  for(const i of [7,8,9,10])assert.equal(get('voucherChecklistRows').children[i].querySelectorAll('button').some(b=>b.textContent==='製作'),false);
  for(const [name,value] of Object.entries({account:'會計科目測試',summary:'摘要測試',payee:'付款對象測試',payment:'借支核銷(漢龍簽)',amount:'141489'}))get('voucherForm').listeners.input({target:{name,value}});
  assert.equal(get('voucherDetailAmount').value,'141,489');
  get('voucherAdd').onclick();
  assert.equal(get('voucherDetailAmount').value,'');
  await get('voucherSave').onclick();
- assert.equal(saved.sheets[0].account,'會計科目測試');assert.equal(saved.sheets[1].account,'會計科目測試');assert.equal(saved.sheets[1].summary,'摘要測試');assert.equal(saved.sheets[1].payee,'付款對象測試');assert.equal(saved.sheets[1].payment,'借支核銷(漢龍簽)');assert.equal(saved.sheets[1].amount,'');
+ assert.equal(saved.sheets[0].account,'會計科目測試');assert.equal(saved.sheets[1].account,'會計科目測試');assert.equal(saved.sheets[1].summary,'摘要測試');assert.equal(saved.sheets[1].payee,'付款對象測試');assert.equal(saved.sheets[1].payment,'借支核銷(漢龍簽)');assert.equal(saved.sheets[1].amount,'');assert.equal(saved.sheets[0].selfPay,'1200');assert.equal(saved.sheets[1].selfPay,'');
 
  get('voucherChecklistTab').onclick();assert.equal(get('voucherChecklistProgressText').textContent,'2 / 11');
  session.isAdmin=false;get('voucherChecklistTab').onclick();

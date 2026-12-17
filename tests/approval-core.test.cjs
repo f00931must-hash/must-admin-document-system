@@ -11,7 +11,7 @@ test('completed approval + voucher merge in checklist order, retaining separate 
  const ap='<w:document><w:body><w:p><w:pPr></w:pPr><w:r><w:t>{A_activity}</w:t></w:r></w:p><w:sectPr><w:pgSz/></w:sectPr></w:body></w:document>';
  const v='<w:document><w:body><w:p><w:pPr><w:pStyle w:val="Normal"/></w:pPr><w:r><w:t>{V_number}</w:t></w:r></w:p><w:sectPr><w:type w:val="nextPage"/><w:pgSz/></w:sectPr></w:body></w:document>';
  class Zip {constructor(k){this.xml=k==='a'?ap:v;}file(_,val){if(val===undefined)return {asText:()=>this.xml};this.xml=val;}generate(){return this.xml;}}
- const checklist=[{id:'approval',status:'complete'},{id:'voucher',status:'complete'}],sheets=[{budget:'專案',project:'甲',number:'ABC',amount:'10',purpose:''}];
+ const checklist=[{id:'approval',status:'complete'},{id:'voucher',status:'complete'}],sheets=[{budget:'專案',project:'115年度甲',number:'ABC',amount:'10',purpose:''}];
  const r=createReimbursementWord(Zip,'v',checklist,sheets,'a',a);assert.ok(r.indexOf('野FUN')<r.indexOf('ABC'));assert.equal((r.match(/<w:sectPr>/g)||[]).length,2);assert.match(r,/ReimbursementVoucherNormal/);
  const reversed=createReimbursementWord(Zip,'v',checklist.reverse(),sheets,'a',a);assert.ok(reversed.indexOf('ABC')<reversed.indexOf('野FUN'));
 });

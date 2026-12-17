@@ -87,3 +87,5 @@
 #voucherSettingsPage .voucher-sop-actions{display:flex;gap:5px;flex-wrap:wrap}
 #voucherSettingsPage textarea{margin:8px 0 14px;min-height:100px}
 @media(max-width:720px){#voucherSettingsPage .voucher-sop-row{grid-template-columns:28px minmax(0,1fr)}#voucherSettingsPage .voucher-sop-actions{grid-column:2}}
+
+#voucherPurposePreview{display:block;white-space:pre-line;overflow-wrap:anywhere}
