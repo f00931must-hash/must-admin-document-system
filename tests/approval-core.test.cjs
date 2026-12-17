@@ -24,3 +24,10 @@ test('ROC inputs and saved AD legacy values render identically; only leading cen
  assert.equal(rocDate('113/2/29'),'113年02月29日');
  assert.deepEqual(approvalFundingOptions(['諮商中心-甲','諮商中心－乙','甲','其他計畫','諮商中心-甲-諮商中心-乙']),['甲','乙','其他計畫','甲-諮商中心-乙']);
 });
+
+test('approval subject continuation matches three 14pt characters without changing other paragraphs',async()=>{
+ const {renderApprovalXml}=await import('../approval-core.mjs');
+ const input='<w:p><w:pPr><w:pStyle w:val="af3"/><w:rPr/></w:pPr><w:r><w:t>主旨：</w:t></w:r><w:r><w:t>擬核銷{A_activity}</w:t></w:r></w:p><w:p><w:pPr><w:ind w:left="958" w:hanging="958"/></w:pPr><w:r><w:t>其他</w:t></w:r></w:p>';
+ const output=renderApprovalXml(input,{...a,activity:'長活動名稱測試'.repeat(6)});
+ assert.match(output,/<w:ind w:left="840" w:hanging="840"\/><w:rPr\/>/);assert.match(output,/<w:ind w:left="958" w:hanging="958"\/>/);assert.equal((output.match(/<w:p>/g)||[]).length,2);
+});

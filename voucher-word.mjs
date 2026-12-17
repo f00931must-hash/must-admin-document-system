@@ -1,7 +1,7 @@
 import {settlementDocumentParts} from './settlement-core.mjs?v=2';
 import {photoDocumentParts,addPhotoParts} from './photo-core.mjs?v=1';
 import {renderReportXml} from './report-core.mjs?v=3';
-import {renderApprovalXml} from './approval-core.mjs?v=2';
+import {renderApprovalXml} from './approval-core.mjs?v=3';
 import {renderVoucherXml} from './voucher-core.mjs?v=6';
 
 // Register a document ID only once its native Word generator and combined

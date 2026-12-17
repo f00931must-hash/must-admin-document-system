@@ -36,7 +36,19 @@ export function approvalTokens(data){
 }
 export function renderApprovalXml(xml,data){
  const values=approvalTokens(data);
- return xml.replace(/\{A_([a-zA-Z]+)\}/g,(_,key)=>{
+ // The subject uses 14pt 標楷體, but the inherited 958-twip indent
+ // was sized for a 16pt label. Align every continuation to the
+ // three full-width characters 「主旨：」 (3 * 14pt = 840 twips).
+ const aligned=xml.replace(/<w:p(?=[\s>])[^>]*>[\s\S]*?<\/w:p>/g,p=>{
+  if(!p.includes('{A_activity}')||!p.includes('主旨：'))return p;
+  return p.replace(/<w:pPr>[\s\S]*?<\/w:pPr>/,pr=>{
+   const ind='<w:ind w:left="840" w:hanging="840"/>';
+   if(/<w:ind\b[^>]*\/>/.test(pr))return pr.replace(/<w:ind\b[^>]*\/>/,ind);
+   const at=pr.search(/<w:rPr(?=[\s/>])|<\/w:pPr>/);
+   return pr.slice(0,at)+ind+pr.slice(at);
+  });
+ });
+ return aligned.replace(/\{A_([a-zA-Z]+)\}/g,(_,key)=>{
   if(!(key in values))throw new Error('簽呈紙版型欄位不存在：'+key);
   return escapeXml(values[key]);
  });
