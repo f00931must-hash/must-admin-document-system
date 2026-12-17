@@ -27,6 +27,8 @@ if(root){
  let session=null,account='',projects=[],records=[],sheets=[blankVoucher()],active=0,id='',revision=0,dirty=false,busy=false,editing=false,generation=0,settingsLoaded=false,settingsBusy=false;
  let settlementItems=['輔導學生活動費'],projectDirty=false,itemsDirty=false;
  let sop=getSop(null),sopDraft=getSop(null),sopDirty=false,checklist=newChecklist(sop),casePage='checklist';
+ const downloadButtons={checklist:'voucherDownloadCase',approval:'voucherApprovalDownload',report:'voucherReportDownload',photos:'voucherPhotosDownload',settlement:'voucherSettlementDownload',sheets:'voucherDownload'};
+ const activeDownloadButton=()=>$(downloadButtons[casePage]);
  const authorized=()=>!app.classList.contains('hidden')&&session&&session.email===account;
  const currentAccount=()=>($('userEmail').textContent.split('\n').at(-1)||'').trim().toLowerCase();
  const toggle=(element,show)=>element.classList.toggle('hidden',!show);
@@ -36,7 +38,8 @@ if(root){
  function controls(){
   const can=authorized();
   $('voucherNew').disabled=!can||busy;$('voucherRefresh').disabled=!can||busy;
-  for(const key of ['voucherSave','voucherDownload','voucherAdd','voucherBack','voucherDownloadCase','voucherApprovalDownload','voucherReportDownload','voucherPhotosDownload','voucherSettlementDownload','voucherSettlementAdd'])$(key).disabled=!can||busy||!editing;
+  for(const key of ['voucherSave','voucherSaveBottom','voucherDownloadBottom','voucherDownload','voucherAdd','voucherBack','voucherDownloadCase','voucherApprovalDownload','voucherReportDownload','voucherPhotosDownload','voucherSettlementDownload','voucherSettlementAdd'])$(key).disabled=!can||busy||!editing;
+  $('voucherDownloadBottom').textContent=activeDownloadButton().textContent;
   $('voucherRemove').disabled=!can||busy||active===0;
   $('voucherTitle').disabled=busy;
   for(const k of fields)input(k).disabled=busy;
@@ -311,6 +314,8 @@ if(root){
   finally{if(token===generation){busy=false;controls();}}
  }
  $('voucherSave').onclick=save;
+ $('voucherSaveBottom').onclick=save;
+ $('voucherDownloadBottom').onclick=()=>activeDownloadButton().onclick();
  settingsNav.addEventListener('click',e=>{if(!authorized()||!session?.isAdmin){e.preventDefault();e.stopImmediatePropagation();}},true);
  $('voucherProjects').oninput=()=>{projectDirty=true;};
  $('voucherSettlementItems').oninput=()=>{itemsDirty=true;};

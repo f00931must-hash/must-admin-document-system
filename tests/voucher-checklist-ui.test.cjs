@@ -9,6 +9,8 @@ class El {
 test('first page is checklist; controls update progress and save without touching existing sheets',async()=>{
  const core=await import('../voucher-core.mjs'),sop=await import('../voucher-checklist.mjs'),approval=await import('../approval-core.mjs'),report=await import('../report-core.mjs'),photos=await import('../photo-core.mjs'),settlement=await import('../settlement-core.mjs');
  const nodes=new Map(),get=id=>{if(!nodes.has(id))nodes.set(id,new El());return nodes.get(id)};
+ const downloadPages=[['voucherChecklistTab','voucherDownloadCase','一鍵下載 Word'],['voucherApprovalTab','voucherApprovalDownload','下載 Word'],['voucherReportTab','voucherReportDownload','下載 Word'],['voucherPhotosTab','voucherPhotosDownload','下載 Word'],['voucherSettlementTab','voucherSettlementDownload','下載 Word'],['voucherSheetsTab','voucherDownload','下載全部 Word']];
+ for(const [,id,label] of downloadPages)get(id).textContent=label;
  get('userEmail').textContent='老師\nme@example.com';get('voucherForm').elements={namedItem:k=>k==='project'?get('voucherProject'):k==='amount'?get('voucherAmount'):get(k)};
  get('voucherSettlementForm').elements={namedItem:k=>get('settlement-'+k)};
  get('voucherPhotosForm').elements={namedItem:k=>get('photos-'+k)};
@@ -25,7 +27,16 @@ test('first page is checklist; controls update progress and save without touchin
  get('voucherSettlementItems').value='輔導學生活動費\n教耗材費';get('voucherSettlementItems').oninput();
  await get('voucherSaveSettlementItems').onclick();
  assert.deepEqual(Array.from(staffItems),['輔導學生活動費','教耗材費']);
+ assert.equal(get('voucherSaveBottom').disabled,true);assert.equal(get('voucherDownloadBottom').disabled,true);
  get('voucherNew').onclick();
+ assert.equal(get('voucherSaveBottom').disabled,false);
+ for(const [tab,id,label] of downloadPages){
+  get(tab).onclick();
+  assert.equal(get('voucherDownloadBottom').textContent,label);
+  assert.equal(get('voucherDownloadBottom').disabled,get(id).disabled);
+  const original=get(id).onclick;let calls=0;get(id).onclick=()=>{calls++;};get('voucherDownloadBottom').onclick();assert.equal(calls,1);get(id).onclick=original;
+ }
+ get('voucherChecklistTab').onclick();
  assert.equal(get('voucherChecklistPane').classList.contains('hidden'),false);
  assert.equal(get('voucherSheetsPane').classList.contains('hidden'),true);
  assert.equal(get('voucherChecklistRows').children.length,11);
@@ -34,7 +45,7 @@ test('first page is checklist; controls update progress and save without touchin
  assert.equal(get('voucherChecklistProgressText').textContent,'2 / 11');
  get('voucherChecklistRows').children[0].querySelector('button').onclick();assert.equal(get('voucherApprovalPane').classList.contains('hidden'),false);assert.deepEqual(get('approval-funding').children.map(c=>c.value),['','甲','乙']);get('voucherApprovalForm').listeners.input({target:{name:'activity',value:'野FUN行動'}});get('voucherApprovalForm').listeners.change({target:{name:'date',value:'2026-11-11'}});get('voucherApprovalForm').listeners.change({target:{name:'funding',value:'甲'}});get('voucherTitle').value='野FUN行動';await get('voucherSave').onclick();
  assert.equal(saved.title,'野FUN行動');assert.equal(saved.checklist[0].status,'complete');assert.equal(saved.checklist[10].status,'notRequired');assert.equal(saved.sheets.length,1);assert.equal(saved.approval.activity,'野FUN行動');assert.equal(saved.approval.date,'115/11/11');assert.equal(saved.approval.funding,'甲');
- get('voucherChecklistRows').children[1].querySelector('button').onclick();assert.equal(get('voucherReportPane').classList.contains('hidden'),false);assert.deepEqual(get('report-person').children.map(c=>c.value),['','甲老師','乙老師']);get('voucherReportForm').listeners.change({target:{name:'person',value:'乙老師'}});get('voucherReportForm').listeners.input({target:{name:'activity',value:'活動報告'}});await get('voucherSave').onclick();assert.equal(saved.report.activity,'活動報告');assert.equal(saved.report.person,'乙老師');
+ get('voucherChecklistRows').children[1].querySelector('button').onclick();assert.equal(get('voucherReportPane').classList.contains('hidden'),false);assert.deepEqual(get('report-person').children.map(c=>c.value),['','甲老師','乙老師']);get('voucherReportForm').listeners.change({target:{name:'person',value:'乙老師'}});get('voucherReportForm').listeners.input({target:{name:'activity',value:'活動報告'}});await get('voucherSaveBottom').onclick();assert.equal(saved.report.activity,'活動報告');assert.equal(saved.report.person,'乙老師');
  assert.equal(get('voucherChecklistRows').children[2].querySelector('button'),undefined);get('voucherChecklistRows').children[3].querySelector('button').onclick();assert.equal(get('voucherPhotosPane').classList.contains('hidden'),false);get('voucherPhotosForm').listeners.input({target:{name:'activity',value:'活動照片測試'}});get('voucherPhotoCaption0').oninput({target:{value:'剪影說明測試'}});await get('voucherSave').onclick();assert.equal(saved.photos.items.length,4);assert.equal(saved.photos.items[0].caption,'剪影說明測試');
  assert.equal(get('voucherChecklistRows').children[4].querySelector('button'),undefined);
  get('voucherChecklistRows').children[5].querySelector('button').onclick();

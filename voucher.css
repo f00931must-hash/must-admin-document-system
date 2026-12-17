@@ -89,3 +89,5 @@
 @media(max-width:720px){#voucherSettingsPage .voucher-sop-row{grid-template-columns:28px minmax(0,1fr)}#voucherSettingsPage .voucher-sop-actions{grid-column:2}}
 
 #voucherPurposePreview{display:block;white-space:pre-line;overflow-wrap:anywhere}
+
+#voucher .voucher-bottom-actions{justify-content:flex-end;padding:16px 0;border-top:1px solid #dbe5eb;margin-top:16px}
