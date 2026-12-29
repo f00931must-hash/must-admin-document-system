@@ -14,7 +14,9 @@ Cloudflare可見經過中繼的合成內容；這不是端對端加密附件方�
 
 ## 部署（待實際操作補圖）
 保留此獨立測試分支，不合併到行政文書main。
-在Cloudflare Workers & Pages建立新應用程式，匯入GitHub儲存庫，選本測試分支，根目錄設 nas-connection-poc，名稱必須 must-nas-connection-poc。
+在Cloudflare Workers & Pages建立新應用程式，匯入GitHub儲存庫，根目錄設 /nas-connection-poc，名稱必須 must-nas-connection-poc。
+2026-12-29實際介面：建立時未顯示分支選項，第一次預設main並出現 root directory not found。專案建立後到 Settings → Build → Production branch 選 test/nas-free-connection-20261229。確認API token可用（本次名稱nas-poc-build），Enable Preview builds關閉、Disable builds關閉。
+若Deployments沒有建立新部署按鈕，在此測試分支提交README變更即可觸發新建置。不要重試舊main建置，也不要為此將測試程式合併到main。
 建置命令留空（預設安裝npm依賴），部署命令 npm run deploy。確認是Free方案；若要求升級／付款先停止，不切換付費方案。
 wrangler.jsonc會建立RELAY綁定與TestRelay的SQLite命名空間。若介面操作／綁定失敗，保留錯誤畫面排查，不更動既有服務。
 
