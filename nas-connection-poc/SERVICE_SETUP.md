@@ -1,3 +1,5 @@
+> v3 更新：256 KiB／1 MiB 分段測試使用 nas_agent_v3.py 與新版 nas_agent_service.py；原 nas_agent_v2.py 保留作為依賴。更新及回復步驟見 [LARGE_FILE_TEST.md](LARGE_FILE_TEST.md)。v3 連線記錄顯示 Connected to test relay v3。下列金鑰與容器命令設定持續適用。
+
 # NAS 測試代理程式自動啟動
 
 這仍是隔離的合成資料測試，不可掛載正式附件資料夾。

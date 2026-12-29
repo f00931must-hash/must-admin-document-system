@@ -31,7 +31,7 @@ def settings(env):
 
 async def serve(config, runner=None):
     if runner is None:
-        from nas_agent_v2 import run
+        from nas_agent_v3 import run
         runner = run
     loop = asyncio.get_running_loop()
     task = asyncio.create_task(runner(*config))

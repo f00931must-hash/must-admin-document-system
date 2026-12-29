@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { page } from './page.mjs';
+import { isLarge, largeRequest, largeResult } from './large-protocol.mjs';
 const response = (text, status) => new Response(text, {status, headers:{'Cache-Control':'no-store'}});
 function ready(env) { return /^[a-f0-9]{64}$/.test(env.AGENT_TOKEN||'') && /^[a-f0-9]{64}$/.test(env.TEST_TOKEN||'') && env.AGENT_TOKEN !== env.TEST_TOKEN; }
 export default {
@@ -33,6 +34,26 @@ export class TestRelay extends DurableObject {
   if(typeof raw!=='string'||raw.length>30000){ws.close(1009,'Message too large');return}
   let m;try{m=JSON.parse(raw)}catch{ws.close(1008,'Invalid JSON');return}
   if(!m||typeof m!=='object'){ws.close(1008,'Invalid message');return}
+  if(a.role==='tester'&&isLarge(m.type)){
+   let out;try{out=largeRequest(m)}catch{ws.close(1008,'Invalid synthetic file request');return}
+   if(Date.now()-a.last<50){ws.send(JSON.stringify({type:'error',id:m.id,message:'Please wait before next chunk'}));return}
+   if(a.pending&&Date.now()-(a.pendingAt||0)<15000){ws.send(JSON.stringify({type:'error',id:m.id,message:'A test request is still pending'}));return}
+   const agent=this.ctx.getWebSockets('agent')[0];
+   if(!agent){ws.send(JSON.stringify({type:'error',id:m.id,message:'NAS agent is offline'}));return}
+   a.last=Date.now();a.pending=m.id;a.pendingAt=a.last;a.op=m.type;
+   a.fileid=out.fileid;a.offset=out.offset;a.size=out.size;a.hash=out.sha256;ws.serializeAttachment(a);
+   try{agent.send(JSON.stringify(out))}catch{a.pending=null;ws.serializeAttachment(a);ws.send(JSON.stringify({type:'error',id:m.id,message:'NAS agent disconnected'}))}return;
+  }
+  if(a.role==='agent'&&m.type==='large_result'){
+   for(const tester of this.ctx.getWebSockets('tester')){
+    const t=tester.deserializeAttachment();if(t.pending!==m.id||!isLarge(t.op))continue;
+    let out;try{
+     out=largeResult(m,t.op);
+     if((t.fileid&&out.fileid!==t.fileid)||(t.op==='large_read'&&out.offset!==t.offset)||(t.op==='large_chunk'&&out.received!==t.offset+16384)||(t.op==='large_begin'&&(out.size!==t.size||out.sha256!==t.hash)))throw Error('Mismatched result');
+    }catch{ws.close(1008,'Invalid synthetic file result');return}
+    t.pending=null;tester.serializeAttachment(t);tester.send(JSON.stringify(out));
+   }return;
+  }
   if(a.role==='tester'){
    if(m.type==='status'){this.notify();return}
    if(Date.now()-a.last<1000){ws.send(JSON.stringify({type:'error',message:'Please wait one second'}));return}

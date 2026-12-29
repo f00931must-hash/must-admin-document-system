@@ -1,3 +1,9 @@
+# v3 較大合成檔案測試（0.3.0）
+
+本版新增 256 KiB 與 1 MiB 合成檔的 16 KiB 分段寫入、讀回、進度與下載驗證。更新與回復步驟見 [LARGE_FILE_TEST.md](LARGE_FILE_TEST.md)；金鑰及交接說明見 [SERVICE_SETUP.md](SERVICE_SETUP.md)。
+NAS 需更新 nas_agent_v3.py 與 nas_agent_service.py，保留 nas_agent_v2.py 作為匯入依賴。原 4 KiB 功能仍相容舊代理程式。
+程式測試已驗證兩種較大檔案、限制與網頁操作流程；QNAP 實機大檔與手機大檔仍待驗收。下方 v2 紀錄保留供追溯。
+
 # NAS 免費連線與測試檔案概念驗證 v0.2.0
 
 日期：2026-12-29。僅測試用，不是正式附件服務。
