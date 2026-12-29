@@ -107,3 +107,12 @@ $b = New-Object byte[] 32; $r = [System.Security.Cryptography.RandomNumberGenera
 | 容器停掉／找不到程式 | 確認 /data 掛載、nas_agent_service.py 與 nas_agent_v2.py 均在 nas-test 同一層，且映像檔已安裝 websockets 套件 |
 
 手冊只使用「填入新的 AGENT_TOKEN／TEST_TOKEN」等佔位文字；不收錄真實金鑰或含金鑰的原始截圖。
+
+
+## 隔離環境自動重連測試（2026-12-29）
+
+以 websockets 15.0.1、Python 3.12 在本機 loopback 測試，使用假金鑰與臨時資料夾，不連入使用中的 Cloudflare 或 NAS。
+連續兩次握手回覆 HTTP 503 後恢復服務，代理程式會按退避間隔自行連入。
+寫入 4096-byte 合成檔後強制中斷 socket，代理程式自行重連，能讀回同一 session 檔案且 SHA-256 一致，再完成 probe。
+驗證重連不會建立多餘 session；設定檢查與 SIGTERM 清理也通過，共 3 項測試。
+這是程式層測試通過，不代表 QNAP 實機網路中斷、整台 NAS 重啟或 30 分鐘閒置已驗收。
