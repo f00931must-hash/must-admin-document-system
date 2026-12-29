@@ -43,7 +43,7 @@ AGENT_TOKEN 會儲存在容器設定中，可由具容器管理權限的人讀�
 - 電腦網頁下載成功（截圖）；使用者回報手機行動網路測試已下載成功。
 - resource-nas-agent-auto 已實機自動啟動；容器重新啟動後不需輸入金鑰便自行連線。15:34 截圖確認重新啟動後 NAS 寫入／讀回 PASS，另一次 4 KiB 傳輸 PASS（137 ms）。
 - 使用者回報 Cloudflare 與 NAS 的 AGENT_TOKEN 均已更換；換鑰後另一次 PASS 尚未提供明確結果。
-- 整台 NAS 重開機、實際網路中斷後自動恢復、30 分鐘閒置及長時間穩定性尚待實機驗收。
+- 整台 NAS 重開機、實際網路中斷後自動恢復、長時間穩定性尚待實機驗收；接近 30 分鐘的閒置測試結果見後續紀錄。
 
 設定依據：https://www.qnap.com/en-us/how-to/tutorial/article/how-to-use-container-station-3
 
@@ -116,3 +116,9 @@ $b = New-Object byte[] 32; $r = [System.Security.Cryptography.RandomNumberGenera
 寫入 4096-byte 合成檔後強制中斷 socket，代理程式自行重連，能讀回同一 session 檔案且 SHA-256 一致，再完成 probe。
 驗證重連不會建立多餘 session；設定檢查與 SIGTERM 清理也通過，共 3 項測試。
 這是程式層測試通過，不代表 QNAP 實機網路中斷、整台 NAS 重啟或 30 分鐘閒置已驗收。
+
+
+## NAS 實機閒置後再操作（2026-12-29）
+
+使用者提供同一網頁記錄：15:43:49 與 16:13:19 均顯示 NAS 寫入／讀回 4096 bytes、SHA-256 一致 PASS，間隔 29 分 30 秒。可記為約 30 分鐘閒置後再操作通過；截圖可見的期間沒有新增中斷或重新連線訊息。16:13 測試檔為 f1fad2a7a7014234b1fc64837137a40d.bin。
+這是單次實機結果，不代表整台 NAS 重開機、實際網路中斷、長時間穩定性或較大附件測試已通過。
