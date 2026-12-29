@@ -36,16 +36,17 @@ export class TestRelay extends DurableObject {
   if(a.role==='tester'){
    if(m.type==='status'){this.notify();return}
    if(Date.now()-a.last<1000){ws.send(JSON.stringify({type:'error',message:'Please wait one second'}));return}
-   if(m.type!=='probe'||!/^\w{1,64}$/.test(m.id||'')||typeof m.data!=='string'||m.data.length>22000||! /^[A-Za-z0-9+/]*={0,2}$/.test(m.data)){ws.close(1008,'Invalid probe');return}
-   let bytes;try{bytes=atob(m.data)}catch{ws.close(1008,'Invalid encoding');return}
+   if(!['probe','file_put','file_get'].includes(m.type)||!/^\w{1,64}$/.test(m.id||'')||(m.type==='file_get'?!/^[a-f0-9]{32}$/.test(m.fileid||''):typeof m.data!=='string'||m.data.length>22000)||(m.type!=='file_get'&&! /^[A-Za-z0-9+/]*={0,2}$/.test(m.data))){ws.close(1008,'Invalid probe');return}
+   let bytes;try{bytes=m.type==='file_get'?'':atob(m.data)}catch{ws.close(1008,'Invalid encoding');return}
    if(bytes.length>16384){ws.close(1009,'Test limited to 16 KiB');return}
-   a.last=Date.now();a.pending=m.id;ws.serializeAttachment(a);
+   a.last=Date.now();a.pending=m.id;a.op=m.type;ws.serializeAttachment(a);
    const agent=this.ctx.getWebSockets('agent')[0];
    if(!agent){ws.send(JSON.stringify({type:'error',id:m.id,message:'NAS agent is offline'}));return}
-   try{agent.send(JSON.stringify({type:'probe',id:m.id,data:m.data}))}catch{ws.send(JSON.stringify({type:'error',id:m.id,message:'NAS agent disconnected'}))}
+   try{agent.send(JSON.stringify({type:m.type,id:m.id,...(m.type==='file_get'?{fileid:m.fileid}:{data:m.data})}))}catch{ws.send(JSON.stringify({type:'error',id:m.id,message:'NAS agent disconnected'}))}
   }else{
+   if(m.type==='error'&&/^\w{1,64}$/.test(m.id||'')){for(const tester of this.ctx.getWebSockets('tester')){const t=tester.deserializeAttachment();if(t.pending===m.id){t.pending=null;tester.serializeAttachment(t);tester.send(JSON.stringify({type:'error',id:m.id,message:'NAS test operation refused or failed'}));}}return}
    if(m.type!=='result'||!/^\w{1,64}$/.test(m.id||'')||typeof m.data!=='string'||m.data.length>22000||! /^[a-f0-9]{64}$/.test(m.sha256||'')){ws.close(1008,'Invalid result');return}
-   for(const tester of this.ctx.getWebSockets('tester')){const t=tester.deserializeAttachment();if(t.pending===m.id){t.pending=null;tester.serializeAttachment(t);tester.send(JSON.stringify({type:'result',id:m.id,data:m.data,sha256:m.sha256}));}}
+   for(const tester of this.ctx.getWebSockets('tester')){const t=tester.deserializeAttachment();if(t.pending===m.id){if(t.op!=='probe'&&(m.op!==t.op||! /^[a-f0-9]{32}$/.test(m.fileid||''))){ws.close(1008,'Invalid file result');return}t.pending=null;tester.serializeAttachment(t);tester.send(JSON.stringify({type:'result',id:m.id,data:m.data,sha256:m.sha256,op:t.op,...(t.op!=='probe'?{fileid:m.fileid}:{})}));}}
   }
  }
  webSocketClose(ws,code,reason){try{if(code>=1000&&code<5000&&![1004,1005,1006,1015].includes(code))ws.close(code,reason);else ws.close()}catch{}this.notify();}

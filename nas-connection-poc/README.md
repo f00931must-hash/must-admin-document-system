@@ -1,8 +1,30 @@
-# NAS 免費連線概念驗證 v0.1.0
+# NAS 免費連線與測試檔案概念驗證 v0.2.0
 
 日期：2026-12-29。僅測試用，不是正式附件服務。
 
-## 狀態
+## v0.2.0 測試檔案（2026-12-29）
+這套共用連線服務將供所有系統使用，目前不接正式資料與 Firebase 權限。v0.1.0 已備份在 backup/nas-poc-before-file-test-20261229；nas_agent.py 保留原樣。
+已由使用者截圖確認：雲端部署成功、電腦4 KiB往返PASS 118 ms、手機LTE+ PASS 165 ms、瀏覽器手動重連後PASS 96 ms、NAS程式停止時顯示離線及手動重啟後PASS 61 ms。持續閒置／自動斷線恢復尚未通過；曾出現瀏覽器1006，原因尚未確定。用量與帳號Free方案狀態仍需確認。
+
+新版 nas_agent_v2.py 預設仍只回傳記憶體探測。輸入 FILE-TEST 才允許在 /data/nas-poc-files 建立隨機 session 子資料夾。/data 必須仍只掛載既有 nas-test，勿改成正式附件目錄。每次啟動最多20個合成4096-byte檔案，根目錄最多20個項目後拒絕新增session；不自動刪除或覆蓋任何既有檔案。檔名由NAS程式產生UUID，不接受任意路徑／原始檔名，只允許讀取同一次程式執行已建立的檔案。重啟後舊測試檔保留，不能透過新session下載。拒絕符號連結、非普通檔案與硬連結。
+
+更新操作：
+1. 下載 nas_agent_v2.py 到電腦，再透過File Station上傳至原nas-test，保留nas_agent.py。requirements.txt不變（websockets 15.0.1）。
+2. 舊NAS測試程式Ctrl+C停止，在Python的 >>> 執行：
+
+       import runpy; runpy.run_path('/data/nas_agent_v2.py', run_name='__main__')
+
+3. 輸入 https://must-nas-connection-poc.f00931-must.workers.dev，再輸入保存的 AGENT_TOKEN（getpass隱藏），接著在模式提示輸入 FILE-TEST。不要將金鑰貼在網址欄。先前截圖中誤貼的測試金鑰已要求更換；不把金鑰收進手冊。
+4. 若容器控制台Ctrl+V出現U+0016，用右鍵貼上或手打非機密命令；勿在可見Python命令內硬編碼金鑰。
+5. Cloudflare此次提交會觸發獨立Worker建置。等Ready後重新整理測試頁，確認標題v2，填TEST_TOKEN再連線。保留Production workers.dev開啟、Preview關閉；不更動既有其他Worker。
+6. 按「建立測試檔 → 存入 NAS → 讀回比對」。PASS代表NAS回報寫入後從檔案讀回、4096 bytes及SHA-256一致。再按「下載已驗證測試檔」取得從NAS讀回的bin檔，不用開啟此二進位檔。
+7. File Station到 nas-test/nas-poc-files/session-... 找到回報UUID的.bin檔，大小應4096 bytes；可直接由File Station下載並與網頁下載檔比對SHA-256。Windows PowerShell：Get-FileHash -Algorithm SHA256 '檔案路徑'。這是額外確認實體存檔，不能用記憶體echo的PASS代替。
+8. 電腦測試完中斷，手機LTE+使用相同步驟再測。測試檔不含任何學生或正式資料。
+
+本機驗證：原連線／認證／16 KiB限制／重啟測試保留；新增實際Python寫檔讀回整合、任意檔案拒絕、未知ID拒絕、路徑穿越拒絕、符號連結拒絕、既有檔不覆寫、檔案與session數量限制。實際NAS檔案寫入與手機下載仍待使用者操作驗證。
+停止／回退：Ctrl+C停v2，改執行原nas_agent.py即可回記憶體測試；舊探測按鈕相容。測試檔保留供核對；本版沒有刪除API。正式整合還需Firebase授權、固定映像／自動啟動、斷線自復、真實附件大小／併發與用量驗證。
+
+## v0.1.0 原始範圍與說明
 - 本機 Cloudflare 模擬執行環境驗證通過：身分分流金鑰、錯誤金鑰與跨站來源拒絕、單一連線限制、離線提示、4 KiB 與16 KiB位元組一致、超限拒絕、重新連線。
 - 實際 Python 連線程式本機往返與停止／重新啟動驗證通過。
 - 尚未驗證：使用者 Cloudflare 部署、實際 Free 方案／額度、校內及4G/5G連線、長時間閒置與網路斷線自動恢復、NAS重新啟動後操作、正式效能。
