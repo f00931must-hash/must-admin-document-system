@@ -1,0 +1,70 @@
+# NAS 免費連線概念驗證 v0.1.0
+
+日期：2026-12-29。僅測試用，不是正式附件服務。
+
+## 狀態
+- 本機 Cloudflare 模擬執行環境驗證通過：身分分流金鑰、錯誤金鑰與跨站來源拒絕、單一連線限制、離線提示、4 KiB 與16 KiB位元組一致、超限拒絕、重新連線。
+- 實際 Python 連線程式本機往返與停止／重新啟動驗證通過。
+- 尚未驗證：使用者 Cloudflare 部署、實際 Free 方案／額度、校內及4G/5G連線、長時間閒置與網路斷線自動恢復、NAS重新啟動後操作、正式效能。
+- 不使用 Firebase，不碰現有 Worker，不讀寫 NAS 檔案；資料只在記憶體往返。沒有正式權限、上傳／下載 API。不能拿本測試服務存正式附件。
+
+## 架構
+瀏覽器與NAS測試連線程式各自向新的 must-nas-connection-poc.workers.dev 建立 WebSocket；單一 SQLite-backed Durable Object 協調兩端，採 Hibernation WebSocket API。只有合成測試資料可傳，最大16 KiB。未寫入資料庫、未配置NAS入站連接埠、未掛NAS管理網址。
+Cloudflare可見經過中繼的合成內容；這不是端對端加密附件方案。日誌不輸出金鑰或資料內容。使用者頁面可公開載入，但測試連線必須有TEST_TOKEN，NAS端使用不同的AGENT_TOKEN。
+
+## 部署（待實際操作補圖）
+保留此獨立測試分支，不合併到行政文書main。
+在Cloudflare Workers & Pages建立新應用程式，匯入GitHub儲存庫，選本測試分支，根目錄設 nas-connection-poc，名稱必須 must-nas-connection-poc。
+建置命令留空（預設安裝npm依賴），部署命令 npm run deploy。確認是Free方案；若要求升級／付款先停止，不切換付費方案。
+wrangler.jsonc會建立RELAY綁定與TestRelay的SQLite命名空間。若介面操作／綁定失敗，保留錯誤畫面排查，不更動既有服務。
+
+部署後新增兩個 Secret：AGENT_TOKEN、TEST_TOKEN；各為獨立隨機32 bytes的64字元十六進位字串。可在自己的Python控制台執行 secrets.token_hex(32) 產生兩次。不得相同、不使用測試程式裡的a/b假金鑰。不要把金鑰貼在聊天、公開repo、網址或教學截圖。保存在既有安全密碼管理方式中。
+缺少Secret時/socket會503，這是預設拒絕，不是需要放寬權限。首頁仍可顯示。Secret更新後依Cloudflare畫面重新部署新版本。
+
+也可在受信任電腦用Node.js與Wrangler部署：npm ci；npx wrangler login；npx wrangler secret put AGENT_TOKEN；npx wrangler secret put TEST_TOKEN；npm run deploy。登入憑證不交給他人；不要在本機測試時帶正式Cloudflare Token。
+
+## NAS測試連線程式
+只使用既有resource-nas-test測試容器，不加正式掛載。將nas_agent.py和requirements.txt以File Station上傳到nas-test，容器中對應/data。
+Python控制台先執行：
+
+    import subprocess, sys
+    subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-r', '/data/requirements.txt'])
+    import runpy
+    runpy.run_path('/data/nas_agent.py', run_name='__main__')
+
+依提示輸入新測試Worker HTTPS網址，再輸入AGENT_TOKEN（getpass隱藏輸入）。若瀏覽器控制台無法隱藏輸入或出現警告，先停止，不把金鑰貼進可見命令列。Ctrl+C只停止這次測試程式。
+此互動執行方式僅作概念驗證，並非正式自動啟動部署。容器重建後依賴可能需重新安裝。正式版應建立固定映像、Secret注入與啟動設定，不靠REPL維運。
+程式以協定Ping檢查連線，錯誤後以退避與隨機延遲重試；只回報錯誤種類，不記金鑰。碰到認證錯誤請修正金鑰，勿無限留著重試。
+
+## 使用者測試
+1. 校內Chrome開新Worker網址，填TEST_TOKEN，點連線。頁面不持久儲存Token，連線後清空輸入欄。
+2. NAS測試連線程式連上後，按「傳送4 KiB測試資料」。必須顯示PASS、內容與SHA-256一致。
+3. 手動中斷頁面後重新連線，再測一次。
+4. 用NAS控制台Ctrl+C停止連線程式；頁面測試應提示離線或超時，不可顯示PASS。重新執行後應再次PASS。
+5. 手機關閉Wi-Fi，4G/5G重做；不要只在學校Wi-Fi測。
+6. 保持閒置30分鐘後再測，並在允許的測試窗口驗證NAS網路暫斷、恢復後自動連線。不要為測試中斷辦公室共用網路或重啟整台NAS。
+7. 使用既有帳號方案與用量頁觀察增量；未升級、未付款。不以一次PASS宣稱長期免費無限流量。
+
+| 項目 | 實際結果 |
+|---|---|
+| Free方案可部署 | 待驗證 |
+| 校內4KiB | 待驗證 |
+| 4G/5G 4KiB | 待驗證 |
+| 程式停止／重新執行 | 僅本機通過，NAS待驗證 |
+| 實際斷網後自動重連 | 待驗證 |
+| 閒置後再傳輸 | 待驗證 |
+| 用量增量／既有服務影響 | 待驗證 |
+
+## 維護與停止
+README、程式、版本鎖定檔集中在本分支。變更需更新版本與驗證結果，不保存Secret。AGENT_TOKEN只交接給NAS維護者；TEST_TOKEN是測試用暫時共享金鑰，不代表正式老師權限。
+測完先中斷測試頁面、Ctrl+C停止NAS程式，停止resource-nas-test即可。Worker留存供驗證或停用；這不影響正式網站。不需刪檔或還原正式資料。測試結束輪替或移除測試Secret。
+若Worker無法連線：先查兩個不同Secret、RELAY綁定、Free方案限制、NAS對外WSS是否允許。不要開放NAS管理連接埠，也不要關閉HTTPS驗證。
+
+## 開發測試
+npm ci；Python環境 pip install -r requirements.txt。npm test會啟動獨立本機模擬器，依序跑兩項整合測試並停止服務；可用POC_TEST_PYTHON指定Python直譯器。假金鑰a/b只在本機測試環境，不能用於雲端。
+本機模擬器固定版本miniflare 4.20251008.0用於回歸測試，Wrangler 4.177.0用於部署；本機模擬不代表雲端相容與學校網路已完成驗證。
+
+## 參考
+https://developers.cloudflare.com/durable-objects/best-practices/websockets/
+https://developers.cloudflare.com/durable-objects/platform/pricing/
+https://developers.cloudflare.com/workers/get-started/dashboard/

@@ -1,0 +1,22 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import WebSocket from 'ws';
+import {randomBytes,createHash} from 'node:crypto';
+const base='http://127.0.0.1:8787',wsbase='ws://127.0.0.1:8787',a='a'.repeat(64),b='b'.repeat(64);
+const connect=(role,token,origin=base)=>new Promise((resolve,reject)=>{const ws=new WebSocket(wsbase+'/socket?role='+role,['nas-poc-v1',token],{origin});ws.on('open',()=>resolve(ws));ws.on('error',reject)});
+const next=(ws,predicate)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>{ws.off('message',handler);reject(Error('Timed out'))},3000);const handler=raw=>{const m=JSON.parse(raw);if(predicate(m)){clearTimeout(timer);ws.off('message',handler);resolve(m)}};ws.on('message',handler)});
+const fail=(role,token,code,origin)=>assert.rejects(connect(role,token,origin),new RegExp(String(code)));
+const close=ws=>new Promise(resolve=>{ws.once('close',resolve);ws.close()});
+test('PoC authentication, relay, byte integrity, bounds and reconnect',async()=>{
+ const page=await fetch(base);assert.equal(page.status,200);assert.match(await page.text(),/NAS 免費連線測試/);assert.equal(page.headers.get('cache-control'),'no-store');
+ assert.equal((await fetch(base+'/socket')).status,426);
+ await fail('agent','c'.repeat(64),401);await fail('tester',a,401);await fail('agent',b,401);await fail('tester',b,403,'https://unrelated.example');
+ const tester=await connect('tester',b);
+ const offline=next(tester,m=>m.type==='error');tester.send(JSON.stringify({type:'probe',id:'offline',data:'aGVsbG8='}));assert.match((await offline).message,/offline/);
+ const agent=await connect('agent',a);await fail('agent',a,409);await fail('tester',b,409);
+ const roundtrip=async(id,size)=>{const input=randomBytes(size),data=input.toString('base64');const received=next(agent,m=>m.type==='probe');const result=next(tester,m=>m.type==='result'&&m.id===id);await new Promise(r=>setTimeout(r,1050));tester.send(JSON.stringify({type:'probe',id,data}));const m=await received;assert.equal(m.data,data);agent.send(JSON.stringify({type:'result',id:m.id,data:m.data,sha256:createHash('sha256').update(input).digest('hex')}));const reply=await result;assert.equal(reply.data,data);assert.equal(reply.sha256,createHash('sha256').update(input).digest('hex'));};
+ await roundtrip('first',4096);await roundtrip('maximum',16384);
+ await close(agent);const agent2=await connect('agent',a);assert.equal(agent2.readyState,1);await close(agent2);
+ const denied=new Promise(r=>tester.once('close',(code)=>r(code)));await new Promise(r=>setTimeout(r,1050));tester.send(JSON.stringify({type:'probe',id:'oversize',data:randomBytes(16385).toString('base64')}));assert.equal(await denied,1009);
+ const t2=await connect('tester',b);await close(t2);
+});
