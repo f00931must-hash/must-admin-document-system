@@ -28,9 +28,31 @@ test('Browser page completes chunk upload, progress and verified download', {tim
    get('largeSize').value=String(size);await get('large').onclick();
    assert.match(get('log').textContent,new RegExp('PASS：NAS 分段寫入 → 讀回，'+size+' bytes'));
    assert.equal(get('progress').value,100);assert.equal(get('download').disabled,false);
+   assert.match(get('log').textContent,/寫入耗時 [\d.]+ 秒/);
+   assert.match(get('log').textContent,/讀回 [\d.]+ 秒/);
    get('download').onclick();assert.equal(blob.size,size);assert.match(filename,/^nas-test-[a-f0-9]{32}\.bin$/);
   }
  }finally{socket?.close();child?.kill()}
+});
+test('Relay bounds the window and matches reordered replies by ID and offset', {timeout:10000},async()=>{
+ let tester,agent;
+ const open=role=>new Promise((resolve,reject)=>{const w=new WebSocket('ws://127.0.0.1:8787/socket?role='+role,['nas-poc-v1',(role==='agent'?'a':'b').repeat(64)],{origin:'http://127.0.0.1:8787'});w.once('open',()=>resolve(w));w.once('error',reject)});
+ const wait=(socket,predicate)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>{socket.off('message',handler);reject(Error('response timeout'))},3000);const handler=raw=>{const m=JSON.parse(raw);if(predicate(m)){clearTimeout(timer);socket.off('message',handler);resolve(m)}};socket.on('message',handler)});
+ try{
+  await new Promise(r=>setTimeout(r,200));agent=await open('agent');tester=await open('tester');
+  const received=[];agent.on('message',raw=>received.push(JSON.parse(raw)));
+  const capped=wait(tester,m=>m.id==='window4'),fourth=wait(agent,m=>m.id==='window3');
+  for(let n=0;n<5;n++)tester.send(JSON.stringify({type:'large_read',id:'window'+n,fileid:'a'.repeat(32),offset:n*16384}));
+  assert.match((await capped).message,/four/);await fourth;assert.equal(received.length,4);
+  const data=Buffer.alloc(16384).toString('base64');
+  for(let n=3;n>=0;n--){const got=wait(tester,m=>m.id==='window'+n);agent.send(JSON.stringify({type:'large_result',id:'window'+n,op:'large_read',fileid:'a'.repeat(32),size:262144,offset:n*16384,data,sha256:hash(Buffer.alloc(16384))}));assert.equal((await got).offset,n*16384)}
+  // All slots were released; a new valid request is forwarded.
+  const next=wait(agent,m=>m.id==='newslot');tester.send(JSON.stringify({type:'large_read',id:'newslot',fileid:'a'.repeat(32),offset:0}));assert.equal((await next).type,'large_read');
+  // A response with a different offset is rejected, never forwarded as success.
+  const closed=new Promise(resolve=>agent.once('close',code=>resolve(code)));
+  agent.send(JSON.stringify({type:'large_result',id:'newslot',op:'large_read',fileid:'a'.repeat(32),size:262144,offset:16384,data,sha256:hash(Buffer.alloc(16384))}));
+  assert.equal(await closed,1008);
+ }finally{tester?.close();agent?.close()}
 });
 test('Actual relay and Python v3 write/read 256 KiB and 1 MiB', {timeout:40000},async()=>{
  let child,ws;
