@@ -1,6 +1,43 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // Additional gate for NAS-issued helper sessions. Existing Google rules below
+    // are preserved; a delegated session can never become a teacher session.
+    function helperLoginAllowed() {
+      return request.auth == null
+        || request.auth.token.firebase.sign_in_provider != 'custom'
+        || helperCustomLogin();
+    }
+    function helperCustomLogin() {
+      return request.auth.token.get('helperBridge', 0) == 1
+        && request.auth.token.get('helperProject', '') == 'must-administrative-document'
+        && request.auth.token.get('helperSessionId', '') is string
+        && request.auth.token.get('helperSessionId', '').matches('^[a-f0-9-]{36}$')
+        && exists(/databases/$(database)/documents/helperLoginSessions/$(request.auth.token.helperSessionId))
+        && helperSessionValid(get(/databases/$(database)/documents/helperLoginSessions/$(request.auth.token.helperSessionId)).data);
+    }
+    function helperSessionValid(s) {
+      return s.enabled == true && s.uid == request.auth.uid
+        && s.email == request.auth.token.email.lower()
+        && s.portalUid == request.auth.token.get('helperPortalUid', '')
+        && s.ownerEmail == request.auth.token.get('helperOwner', '')
+        && s.expiresAtMs > request.time.toMillis()
+        && helperMembershipMatches(s);
+    }
+
+    function helperMembershipMatches(s) {
+      let users = exists(/databases/$(database)/documents/settings/adminAccess) ? get(/databases/$(database)/documents/settings/adminAccess).data.get('users', {}) : {};
+      let row = users.get(s.email, {});
+      return ((s.email in users && row.get('enabled', false) == true
+          && row.get('role', '') == 'assistant' && row.get('ownerEmail', '').lower() == s.ownerEmail)
+        || ((!(s.email in users) || row.get('enabled', true) == false)
+          && exists(/databases/$(database)/documents/administrativeAssistants/$(s.email))
+          && get(/databases/$(database)/documents/administrativeAssistants/$(s.email)).data.get('enabled', false) == true
+          && get(/databases/$(database)/documents/administrativeAssistants/$(s.email)).data.get('role', 'assistant') == 'assistant'
+          && get(/databases/$(database)/documents/administrativeAssistants/$(s.email)).data.get('ownerEmail', '').lower() == s.ownerEmail));
+    }
+
     function signedIn() { return request.auth != null && request.auth.token.email != null; }
     function email() { return request.auth.token.email.lower(); }
     function accessExists() { return exists(/databases/$(database)/documents/settings/adminAccess); }
@@ -17,52 +54,53 @@ service cloud.firestore {
     }
 
     match /settings/adminAccess {
-      allow read: if activeUser();
-      allow create, update: if admin();
-      allow delete: if false;
+      allow read: if helperLoginAllowed() && (activeUser());
+      allow create, update: if helperLoginAllowed() && (admin());
+      allow delete: if helperLoginAllowed() && (false);
     }
 
     match /administrativeAssistants/{assistantEmail} {
-      allow read: if admin() || (activeUser() && (assistantEmail == email() || resource.data.ownerEmail == email()));
-      allow create: if admin() || (baseActive()
+      allow read: if helperLoginAllowed() && (admin() || (activeUser() && (assistantEmail == email() || resource.data.ownerEmail == email())));
+      allow create: if helperLoginAllowed() && (admin() || (baseActive()
         && role() != 'assistant'
         && request.resource.data.role == 'assistant'
-        && request.resource.data.ownerEmail == email());
-      allow update: if admin() || (baseActive()
+        && request.resource.data.ownerEmail == email()));
+      allow update: if helperLoginAllowed() && (admin() || (baseActive()
         && role() != 'assistant'
         && resource.data.ownerEmail == email()
         && request.resource.data.ownerEmail == resource.data.ownerEmail
-        && request.resource.data.role == 'assistant');
-      allow delete: if admin() || (baseActive() && role() != 'assistant' && resource.data.ownerEmail == email());
+        && request.resource.data.role == 'assistant'));
+      allow delete: if helperLoginAllowed() && (admin() || (baseActive() && role() != 'assistant' && resource.data.ownerEmail == email()));
     }
 
     match /adminDocuments/{docId} {
-      allow create: if activeUser()
+      allow create: if helperLoginAllowed() && (activeUser()
         && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.ownerEmail == workspaceOwnerEmail();
-      allow read: if activeUser() && resource.data.ownerEmail == workspaceOwnerEmail();
-      allow update: if activeUser()
+        && request.resource.data.ownerEmail == workspaceOwnerEmail());
+      allow read: if helperLoginAllowed() && (activeUser() && resource.data.ownerEmail == workspaceOwnerEmail());
+      allow update: if helperLoginAllowed() && (activeUser()
         && resource.data.ownerEmail == workspaceOwnerEmail()
         && request.resource.data.ownerEmail == resource.data.ownerEmail
-        && request.resource.data.ownerUid == resource.data.ownerUid;
-      allow delete: if activeUser()
+        && request.resource.data.ownerUid == resource.data.ownerUid);
+      allow delete: if helperLoginAllowed() && (activeUser()
         && role() != 'assistant'
-        && resource.data.ownerEmail == email();
+        && resource.data.ownerEmail == email());
     }
 
     match /adminTeacherContacts/{contactId} {
-      allow read: if activeUser();
-      allow create, update: if activeUser()
+      allow read: if helperLoginAllowed() && (activeUser());
+      allow create, update: if helperLoginAllowed() && (activeUser()
         && request.resource.data.keys().hasOnly(['name', 'department', 'email', 'extension', 'updatedAt'])
         && request.resource.data.keys().hasAll(['name', 'department', 'email', 'extension'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.department is string
         && request.resource.data.email is string
-        && request.resource.data.extension is string;
-      allow delete: if activeUser();
+        && request.resource.data.extension is string);
+      allow delete: if helperLoginAllowed() && (activeUser());
     }
 
-    match /{document=**} { allow read, write: if false; }
+    match /{document=**} { allow read, write: if helperLoginAllowed() && (false); }
   }
 }
+

@@ -10,7 +10,7 @@ window.fetch=(input,init)=>{
   }catch(error){console.warn("ISP route fallback",error);}
   return nativeFetch(input,init);
 };
-await import("./app-core.js?v=20261130-grade");
+await import("./app-core.js?v=20261231-helper-nas1");
 await import("./admin-doc-cache.js?v=1.0.0");
 await import("./isp-autosave-hotfix.js?v=1.1.1");
 await import("./isp-structure-enhancements.js?v=2.0.9");
@@ -26,3 +26,4 @@ await import("./semester-teacher-summary.js?v=1.3.7");
 await import("./isp-receipt-combined.js?v=0.2.0");
 await import("./teacher-contacts.js?v=1.0.0");
 await import("./voucher.js?v=24");
+

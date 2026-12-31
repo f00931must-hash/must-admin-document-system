@@ -1,9 +1,19 @@
 import {isFailingGrade,styleFailingGradeCells} from './grade-failing-style.mjs?v=1';
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut as firebaseSignOut, onAuthStateChanged , signInWithCustomToken, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, query, where, getDoc, getDocs, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app),provider=new GoogleAuthProvider();
+
+// Optional helper sign-in bridge; the original Google path remains available.
+let helperSession={logout:()=>firebaseSignOut(auth),beforeGoogleLogin:async()=>{}};
+const signOut=selectedAuth=>selectedAuth===auth?helperSession.logout():firebaseSignOut(selectedAuth);
+try{
+  const module=await Promise.race([import("https://f00931must-hash.github.io/must-resource-center/helper-accounts/child-session.mjs?v=20261231-nas1"),new Promise((_,reject)=>setTimeout(()=>reject(new Error("optional-helper-bridge-timeout")),3000))]);
+  helperSession=await module.prepareHelperSession({auth,system:"administrativeDocuments",signInWithCustomToken,signOut:firebaseSignOut,setPersistence,browserLocalPersistence});
+}catch{/* Optional bridge failure does not interrupt existing Google login. */}
+async function helperGooglePopup(...args){await helperSession.beforeGoogleLogin();return signInWithPopup(...args)}
+
 const $=id=>document.getElementById(id);let currentUser=null,currentAccess=null;let ispManualSubmitting=false;
 const ISP_AI_ENDPOINT="https://must-isp-ai-697793258377.asia-east1.run.app/ai/isp-summary";
 function normalizedEmail(value){return String(value||'').trim().toLowerCase();}
@@ -14,7 +24,7 @@ function formData(){return serializeForm($("ispForm"));}
 function clearForm(){$("ispForm").reset();$("docId").value='';setTimeout(()=>window.__newbornTeacherSummary?.clear?.(),0);}
 function fillForm(data){clearForm();$("docId").value=data.id||'';for(const el of $("ispForm").elements){if(!el.name)continue;const v=data.form?.[el.name];if(el.type==='checkbox')el.checked=Array.isArray(v)?v.includes(el.value):v===el.value;else if(el.type==='radio')el.checked=v===el.value;else if(v!==undefined)el.value=el.matches('[data-roc-date]')?rocInputDate(v):v??'';}setTimeout(()=>window.__newbornTeacherSummary?.load?.(data.teacherSummary||null),0);}
 async function openNewIspEditor(){const ok=await (window.__ispAutosave?.flush?.("new")??true);if(ok===false)return;clearForm();window.__ispAutosave?.reset?.();showPage('ispEditor');}
-$("loginBtn").onclick=async()=>{await auth.authStateReady();if(!auth.currentUser)await signInWithPopup(auth,provider);};$("logoutBtn").onclick=()=>signOut(auth);$("newIspBtn").onclick=openNewIspEditor;if($("newIspListBtn"))$("newIspListBtn").onclick=openNewIspEditor;$("backBtn").onclick=async()=>{const ok=await (window.__ispAutosave?.flush?.("back")??true);if(ok===false)return;window.__ispAutosave?.reset?.();showPage('home')};
+$("loginBtn").onclick=async()=>{await auth.authStateReady();if(!auth.currentUser)await helperGooglePopup(auth,provider);};$("logoutBtn").onclick=()=>signOut(auth);$("newIspBtn").onclick=openNewIspEditor;if($("newIspListBtn"))$("newIspListBtn").onclick=openNewIspEditor;$("backBtn").onclick=async()=>{const ok=await (window.__ispAutosave?.flush?.("back")??true);if(ok===false)return;window.__ispAutosave?.reset?.();showPage('home')};
 document.querySelectorAll('.nav[data-view]').forEach(btn=>btn.onclick=async()=>{
   document.querySelectorAll('.nav').forEach(x=>x.classList.remove('active'));
   btn.classList.add('active');
@@ -1791,3 +1801,4 @@ let teacherContactSaveQueue=Promise.resolve();
 for(const id of ["teacherSummaryAdvisor","teacherSummaryCounselor","teacherSummaryExtension"]){
   $(id)?.addEventListener("change",()=>{teacherContactSaveQueue=teacherContactSaveQueue.then(()=>persistNewbornTeacherSummaryNow()).then(ok=>{if(!ok)alert("摘要欄位儲存失敗，請按儲存草稿再試。");});});
 }
+
